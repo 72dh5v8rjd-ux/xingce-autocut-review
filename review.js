@@ -116,6 +116,16 @@
     const target=new URL(typeof input==='string'||input instanceof URL?input:input.url,location.href);
     if(target.origin!==location.origin) return fail('外部服务不属于当前评审页面。',403);
     const path=target.pathname.replace(/^\/api\/demo\/[0-9a-f-]+(?=\/api\/)/i,'');
+    const simulation=path!==target.pathname;
+    const snapshotView=!simulation && (
+      (state.view==='queue'||state.view==='plans') && /^\/api\/(?:batches|plans|cbridge\/plans)(?:\/|$)/.test(path)
+      || state.view==='push' && /^\/api\/starion\/push\/plans(?:\/|$)/.test(path)
+    );
+    if(snapshotView) {
+      if((options.method||'GET')!=='GET') return fail('真实记录为只读。请打开模拟数据体验操作。',405);
+      const entry=window.AutoCutReviewSnapshot[path];
+      return entry===undefined ? fail('找不到这条真实记录。',404) : json(entry);
+    }
     if(!path.startsWith('/api/')&&path!=='/health') return nativeFetch(input,options);
     const method=options.method||'GET';
     let body={};

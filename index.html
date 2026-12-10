@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#ffffff">
-  <title>星策 AutoCut · 研发评审</title>
+  <title>星策AutoCut</title>
   <link rel="icon" href="./autocut-mark.png" type="image/png" sizes="128x128">
   <script>
     (() => {
@@ -15,7 +15,7 @@
   </script>
   <link rel="stylesheet" href="./starion.css?v=20261208-xingce-a2">
   <link rel="stylesheet" href="./push-page.css?v=20261208-account">
-  <link rel="stylesheet" href="./app.css?v=20261210-status-colors">
+  <link rel="stylesheet" href="./app.css?v=20261210-records">
   <meta name="robots" content="noindex, nofollow">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 </head>
@@ -55,7 +55,7 @@
           </button>
         </div>
         <div class="top-actions">
-          <span class="local-pill">研发评审 · 示例数据</span>
+          <span class="local-pill">● 数据保存在本机</span>
           <div class="theme-toggle" id="themeToggle" role="radiogroup" aria-label="界面模式">
             <label title="白天">
               <input type="radio" name="theme-mode" value="light" aria-label="白天">
@@ -67,15 +67,15 @@
             </label>
           </div>
           <details class="account-menu" id="workbenchAccount">
-            <summary class="account-trigger" id="workbenchAccountTrigger" aria-label="评审访客，个人菜单">
-              <span class="account-avatar" aria-hidden="true">AC</span>
-              <strong class="account-trigger-name">评审访客</strong>
+            <summary class="account-trigger" id="workbenchAccountTrigger" aria-label="汤莉，个人菜单">
+              <span class="account-avatar" aria-hidden="true">TL</span>
+              <strong class="account-trigger-name">汤莉</strong>
               <svg class="ui-icon account-chevron" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
             </summary>
             <div class="account-panel">
               <div class="account-profile">
-                <span class="account-avatar" aria-hidden="true">AC</span>
-                <div><strong>评审访客</strong><span>个人空间</span></div>
+                <span class="account-avatar" aria-hidden="true">TL</span>
+                <div><strong>汤莉</strong><span>个人空间</span></div>
               </div>
               <a class="account-action" href="https://starion.xmzoda.com/micro/creative-resource/films" target="_blank" rel="noopener noreferrer">
                 <svg class="ui-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 5h6v6M19 5l-9 9M19 13v6H5V5h6"/></svg>
@@ -93,7 +93,6 @@
           </details>
         </div>
       </header>
-      <div class="review-notice" role="note">研发评审版 · 使用示例素材。创建、生成和推送操作均为演示。</div>
       <div id="resourceRecovery" class="resource-recovery" role="status" aria-live="polite" hidden></div>
       <main id="mainContent" class="main-content">
         <div class="loading-card">正在加载 AutoCut…</div>
@@ -152,7 +151,8 @@
   <script src="./starion.js?v=095"></script>
   <script src="./push-page.js?v=20261208-workspace-tabs"></script>
   <script src="./preview-export.js?v=098"></script>
-  <script src="./review.js"></script>
-  <script src="./app.js?v=20261210-status-colors"></script>
+  <script src="./real-records.js?v=20261210"></script>
+  <script src="./review.js?v=20261210-records"></script>
+  <script src="./app.js?v=20261210-records"></script>
 </body>
 </html>

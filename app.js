@@ -1154,6 +1154,14 @@ function requireResource(key) {
 
 const macDemoSessions = { queue: null, push: null };
 
+function isPublicSnapshot() {
+  const module = state.view === "plans" ? "queue" : state.view;
+  return (module === "queue" || module === "push") && !macDemoSessions[module];
+}
+function snapshotDisabled() {
+  return isPublicSnapshot() ? 'disabled title="真实记录为只读。打开模拟数据可体验操作。"' : '';
+}
+
 function macDemoPath(path) {
   const section = state.view === "plans" ? "queue" : state.view;
   const token = macDemoSessions[section];
@@ -5555,6 +5563,7 @@ async function createPlan(batch = false, submittedAt = Date.now()) {
     state.planId = plan.id;
     localStorage.setItem("autocut.planId", String(plan.id));
     if (solo) {
+      macDemoSessions.queue ||= crypto.randomUUID();
       macQueueFilter = "all";
       macQueueQuery = "";
       await navigate("queue");
@@ -5752,7 +5761,7 @@ function renderMacPushRow(plan) {
     <div class="mac-push-count" role="cell">${macPushCounts(plan).total} 条</div>
     <div class="mac-record-progress" role="cell">${renderMacPushProgress(plan, status)}</div>
     <div class="mac-record-actions" role="cell">
-      ${status === "active" || status === "paused" ? `<button type="button" class="button ghost" data-action="mac-push-control" data-id="${id}" data-operation="${status === "active" ? "pause" : "resume"}">${status === "active" ? "暂停" : "继续推送"}</button>` : ""}
+      ${status === "active" || status === "paused" ? `<button type="button" class="button ghost" data-action="mac-push-control" data-id="${id}" data-operation="${status === "active" ? "pause" : "resume"}" ${snapshotDisabled()}>${status === "active" ? "暂停" : "继续推送"}</button>` : ""}
       <button type="button" class="button primary mac-row-details" data-action="mac-push-detail" data-id="${id}">查看详情</button>
     </div>
   </div>`;
@@ -5907,13 +5916,15 @@ function macBatchActionButton(batchId, category, { menu = false, comboId } = {})
   if (!batchId || !action) return "";
   const [operation, label] = action;
   return `<button type="button" class="${menu ? "solo-catalog-option" : "button ghost mac-batch-operation"}" data-action="mac-batch-control"
-    data-batch-id="${batchId}" data-operation="${operation}" ${comboId ? `data-combo-id="${comboId}"` : ""}>${label}</button>`;
+    data-batch-id="${batchId}" data-operation="${operation}" ${snapshotDisabled()} ${comboId ? `data-combo-id="${comboId}"` : ""}>${label}</button>`;
 }
 
 function renderMacCombinationActions(combo, status, cell) {
   if (status === "pending") return `<span ${cell}></span>`;
   const operation = status === "done"
-    ? `<a class="solo-catalog-option" href="./examples/sample.mp4" target="_blank" rel="noopener">预览成片</a>`
+    ? isPublicSnapshot()
+      ? `<button class="solo-catalog-option" disabled title="真实成片文件保存在本机。">预览成片</button>`
+      : `<a class="solo-catalog-option" href="./examples/sample.mp4" target="_blank" rel="noopener">预览成片</a>`
     : macBatchActionButton(macPlanBatch?.batch?.id, status, { menu: true, comboId: status === "failed" ? combo.id : undefined });
   return `<details class="solo-catalog-picker mac-row-menu" id="planComboMenu${combo.id}" data-solo-catalog="combo-actions">
     <summary ${cell}></summary>
@@ -6040,14 +6051,14 @@ function renderMacPlanDashboard(preserveInputs) {
   const elapsed = batch?.generation_elapsed_ms;
   const average = total && Number.isFinite(elapsed) ? elapsed / total : null;
   const remaining = planDurationEntries().filter(({ combo }) => combo.generation_status === "pending" && combo.export_sequence == null);
-  const available = remaining.filter(row => row.known && !row.exceeded).length;
-  const blocked = remaining.filter(row => row.exceeded).length;
+  const available = state.matrix?.snapshot_capacity?.available ?? remaining.filter(row => row.known && !row.exceeded).length;
+  const blocked = state.matrix?.snapshot_capacity?.blocked ?? remaining.filter(row => row.exceeded).length;
 
   main(`<div class="mac-plan-screen">
     <div class="mac-plan-nav">
       <button class="button ghost mac-back-button" data-action="view-local-queue"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>返回列表</button>
       <div class="mac-mgmt-actions">${macBatchActionButton(batch?.id, status.category)}
-        <button class="button ghost" data-action="open-output-folder">打开导出文件夹</button></div>
+        <button class="button ghost" data-action="open-output-folder" ${snapshotDisabled()}>打开导出文件夹</button></div>
     </div>
     <section class="mac-list-panel mac-plan-overview" aria-labelledby="macPlanName">
       <div class="mac-panel-top"><div>
@@ -6074,8 +6085,8 @@ function renderMacPlanDashboard(preserveInputs) {
       </div>
       <div class="mac-plan-form">
         <div class="mac-plan-field"><label for="continueCount">本次生成</label><div>
-          <input class="input" type="number" id="continueCount" step="1" min="${available ? 1 : 0}" max="${available}" value="${available ? Math.min(20, available) : 0}" ${available ? "" : "disabled"}>
-          <button class="button primary" data-action="continue-batch" ${available ? "" : "disabled"}>继续生成</button>
+          <input class="input" type="number" id="continueCount" step="1" min="${available ? 1 : 0}" max="${available}" value="${available ? Math.min(20, available) : 0}" ${available && !isPublicSnapshot() ? "" : "disabled"}>
+          <button class="button primary" data-action="continue-batch" ${available ? snapshotDisabled() : "disabled"}>继续生成</button>
         </div></div>
       </div>
     </section>
@@ -6766,7 +6777,7 @@ function renderMacQueueAction(row) {
   const t = row.task;
   if (row.kind === "batch" && t.plan_id != null) {
     return `${macBatchActionButton(t.id, row.category)}
-      <button class="button ghost mac-row-folder" data-action="open-output-folder" data-plan-id="${escapeAttr(t.plan_id)}">打开导出文件夹</button>
+      <button class="button ghost mac-row-folder" data-action="open-output-folder" data-plan-id="${escapeAttr(t.plan_id)}" ${snapshotDisabled()}>打开导出文件夹</button>
       <button class="button primary mac-row-details" ${macBatchDetailAttributes(t)}>查看详情</button>`;
   }
   const action = t.downloadStatus === "failed" ? ["download/retry", "重试下载"]
@@ -7795,6 +7806,8 @@ document.addEventListener("change", async (event) => {
     main('<div class="loading-card">正在读取记录…</div>');
     if (demoSection === "queue") {
       macQueueSnapshot = null;
+      state.plan = null;
+      macPlanBatch = null;
       macQueueFilter = "all";
       macQueueQuery = "";
       await renderMacQueue();
