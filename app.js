@@ -659,6 +659,7 @@ async function startNewSoloDraft(button) {
 }
 
 async function restoreSoloWizard(draft) {
+  draft = window.AutoCutBrowserFolders.migrateExampleDraft(draft);
   const defaults = newWizard();
   const wizard = state.wizard = {
     ...defaults, ...draft,
@@ -2016,12 +2017,12 @@ async function openSourceMaterialPicker(segment) {
           const path = materialItemPath(item, segment);
           const name = item.file_name || item.name || path.split(/[\\/]/).pop() || `素材 ${index + 1}`;
           const active = selected.has(materialPathKey(path));
-          return `<button class="material-picker-item source-material-choice ${active ? "selected" : ""}"
+          return `<div class="browser-material-option"><button class="material-picker-item source-material-choice ${active ? "selected" : ""}"
             data-action="toggle-source-material" data-item-index="${index}" aria-pressed="${active}">
-            <video muted preload="metadata" data-browser-media="${escapeAttr(path)}" src="${escapeAttr(window.AutoCutBrowserFolders.video(path))}"></video>
+            <video muted preload="none" poster="${escapeAttr(window.AutoCutBrowserFolders.poster(path))}" data-browser-media="${escapeAttr(path)}" src="${escapeAttr(window.AutoCutBrowserFolders.video(path))}"></video>
             <span><strong>${escapeHtml(name)}</strong><small>${shellSourceTitle(segment)} · 第 ${index + 1} 条</small><small class="material-duration">${Number(item.duration || 0) ? `时长：${formatDuration(item.duration)}` : "时长读取中…"}</small></span>
             <em>${active ? "✓ 已选择" : "选择"}</em>
-          </button>`;
+          </button><button type="button" class="push-clip-play browser-material-play" data-action="preview-browser-material" data-path="${escapeAttr(path)}" data-name="${escapeAttr(name)}" aria-label="播放 ${escapeAttr(name)}"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path fill="currentColor" d="M8 5v14l11-7z"/></svg></button></div>`;
         }).join("")}
       </div>
       <div class="modal-footer">
@@ -5825,6 +5826,7 @@ function renderMacPushVideo(file, status) {
       </svg>
       ${poster ? `<img src="${escapeAttr(poster)}" loading="lazy" decoding="async" alt="">` : ""}
       ${macPlanBadge(label, status)}
+      ${file.preview_url ? `<a class="push-clip-play" href="${escapeAttr(file.preview_url)}" target="_blank" rel="noopener" aria-label="播放 ${escapeAttr(file.name)}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M8 5v14l11-7z"/></svg></a>` : ""}
     </div>
     <h3 title="${escapeAttr(file.name)}">${escapeHtml(file.name)}</h3>
   </article>`;
@@ -5925,10 +5927,11 @@ function macBatchActionButton(batchId, category, { menu = false, comboId } = {})
 
 function renderMacCombinationActions(combo, status, cell) {
   if (status === "pending") return `<span ${cell}></span>`;
+  const preview = status === "done" ? window.AutoCutBrowserFolders.previewCombo(combo,isPublicSnapshot()) : "";
   const operation = status === "done"
-    ? isPublicSnapshot()
-      ? `<button class="solo-catalog-option" disabled title="真实成片文件保存在本机。">预览成片</button>`
-      : `<a class="solo-catalog-option" href="./examples/sample.mp4" target="_blank" rel="noopener">预览成片</a>`
+    ? preview
+      ? `<a class="solo-catalog-option" href="${escapeAttr(preview)}" target="_blank" rel="noopener">预览成片</a>`
+      : `<button class="solo-catalog-option" disabled title="成片文件保存在本机。">预览成片</button>`
     : macBatchActionButton(macPlanBatch?.batch?.id, status, { menu: true, comboId: status === "failed" ? combo.id : undefined });
   return `<details class="solo-catalog-picker mac-row-menu" id="planComboMenu${combo.id}" data-solo-catalog="combo-actions">
     <summary ${cell}></summary>
@@ -6600,7 +6603,7 @@ async function renderTestDashboard() {
         const editors = [...group.editors.values()];
         const index = (sameNameIndex.get(group.name) || 0) + 1; sameNameIndex.set(group.name, index);
         return `<details class="test-dashboard-card" data-group-key="${escapeAttr(group.key)}"><summary>
-          ${group.path ? `<video class="test-dashboard-thumb" muted preload="metadata" src="${escapeAttr('./examples/sample.mp4')}"></video>` : '<div class="test-dashboard-thumb test-dashboard-thumb-empty">外壳</div>'}
+          ${group.path ? `<video class="test-dashboard-thumb" muted preload="metadata" src="${escapeAttr(window.AutoCutBrowserFolders.video(group.path))}"></video>` : '<div class="test-dashboard-thumb test-dashboard-thumb-empty">外壳</div>'}
           <div class="test-dashboard-heading"><strong>${escapeHtml(group.name)}</strong><small>${sameNameCount.get(group.name)>1 ? `同名素材 ${index} · ` : ''}${editors.length} 位剪辑师</small></div>${metrics(editors)}<span class="test-dashboard-expand"><span class="when-closed">展开 ▾</span><span class="when-open">收起 ▴</span></span></summary>
           <div class="test-dashboard-details">${editors.map(editor => `<details class="test-dashboard-editor" data-group-key="${escapeAttr(group.key + '|' + editor.name)}"><summary><div class="test-dashboard-heading"><strong>${escapeHtml(editor.name)}</strong><small>${editor.videos.length ? '成片合集' : '暂无成片'}</small></div>${metrics([editor])}<span class="test-dashboard-expand"><span class="when-closed">展开 ▾</span><span class="when-open">收起 ▴</span></span></summary>
             <div class="test-dashboard-editor-content">${editor.overLimit ? `<div class="test-dashboard-warning">超出 5 分钟，跳过 ${editor.overLimit} 条组合</div>` : ''}${editor.emptyFolder ? `<div class="test-dashboard-warning">内核文件夹为空，跳过 ${editor.emptyFolder} 组</div>` : ''}
@@ -8333,8 +8336,20 @@ document.addEventListener("click", async (event) => {
       state.wizard.watermarkPreset = state.wizard.watermarks.length ? "custom" : "none";
       renderWizard();
     } else if (action === "import-watermark-asset") {
-      const layer = macSoloWizard() ? state.wizard.watermarks[Number(button.dataset.layerIndex)] : null;
-      await openFolderPicker(layer ? { layer, wizard: state.wizard } : "watermark_asset", "asset");
+      const wizard = state.wizard;
+      const layer = macSoloWizard() ? wizard.watermarks[Number(button.dataset.layerIndex)] : null;
+      const asset = await window.AutoCutBrowserFolders.chooseSticker(layer?.type === "video");
+      if (asset && state.wizard === wizard) {
+        state.watermarkAssets = await api("/api/watermark-assets");
+        if (layer && wizard.watermarks.includes(layer)) {
+          layer.asset_id = asset.id;
+          layer.file = asset.file_path;
+          layer.type = asset.asset_type;
+          recordSoloDraftEdit();
+        }
+        renderWizard();
+        toast(`已导入：${asset.name}`, "success");
+      }
     } else if (action === "open-jianying") {
       button.disabled = true;
       button.textContent = "正在打开剪映…";
@@ -8568,6 +8583,20 @@ document.addEventListener("click", async (event) => {
       await openSourceMaterialPicker(button.dataset.segment);
     } else if (action === "close-source-material-picker") {
       closeSourceMaterialPicker();
+    } else if (action === "preview-browser-material") {
+      const source = window.AutoCutBrowserFolders.video(button.dataset.path);
+      if (!source) throw new Error("暂时无法播放。请重新选择素材文件夹。");
+      const dialog = document.createElement("dialog");
+      dialog.className = "modal solo-draft-dialog browser-clip-dialog";
+      dialog.setAttribute("aria-label", button.dataset.name);
+      dialog.innerHTML = `<form method="dialog" class="modal-header"><h2>${escapeHtml(button.dataset.name)}</h2><button class="icon-button" aria-label="关闭预览">×</button></form><video controls playsinline preload="metadata" src="${escapeAttr(source)}"></video>`;
+      dialog.addEventListener("close", () => {
+        dialog.remove();
+        button.focus({preventScroll:true});
+      }, {once:true});
+      document.body.append(dialog);
+      dialog.showModal();
+      void dialog.querySelector("video").play().catch(() => {});
     } else if (action === "toggle-source-material") {
       toggleSourceMaterial(Number(button.dataset.itemIndex), button);
     } else if (action === "confirm-source-material-picker") {

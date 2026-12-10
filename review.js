@@ -2,13 +2,54 @@
   'use strict';
   const nativeFetch = window.fetch.bind(window);
   const groups = ['a','b','c','d','e','f'];
-  const folder = key => '/评审示例/素材组' + key.toUpperCase();
+  const exampleMedia = window.AutoCutExampleMedia;
+  const folder = key => '/评审示例/' + exampleMedia[key].folder;
+  const retiredFolders = new Map(groups.map(key=>['/评审示例/素材组'+key.toUpperCase(),folder(key)]));
+  const exampleFolders = Object.keys(exampleMedia).filter(key=>key!=='exports');
+  const mediaByPath = new Map(exampleFolders.flatMap(key=>exampleMedia[key].files.map(file=>[folder(key)+'/'+file.name,file])));
+  const actualExports = new Map((exampleMedia.exports?.files??[]).map(file=>[file.id,file]));
+  const previewUrl = parts => './review-video.html?clips='+parts.map(file=>file.id).join(',');
+
   const output = '/评审示例/成片';
-  const names = ['片头','主题引入','场景展示','产品展示','片尾','补充镜头'];
   const date = '2026-12-10T01:20:00.000Z';
   const preferences = {folders:{a:folder('a'),b:folder('b')},source_group_count:2,editor_initials:'AC'};
   const history = Object.fromEntries(groups.map(key => [key,[{name:'素材组'+key.toUpperCase(),path:folder(key),last_used_at:date}]]));
+  const presetsKey='autocut.review.watermarkPresets';
   const watermarkPresets = {items:[],last_used:null};
+  try {Object.assign(watermarkPresets,JSON.parse(localStorage.getItem(presetsKey)||'{}'));} catch {}
+  function persistPresets() {
+    try {localStorage.setItem(presetsKey,JSON.stringify(watermarkPresets));} catch {}
+  }
+  const privateStickers=[];
+  const assetStore=new Promise(resolve=>{
+    const req=indexedDB.open('AutoCutReviewAssets',1);
+    req.onupgradeneeded=()=>req.result.createObjectStore('assets');
+    req.onsuccess=()=>resolve(req.result);
+    req.onerror=req.onblocked=()=>resolve(null);
+  }).catch(()=>null);
+  function loadSticker(entry) {
+    const {file,...fields}=entry;
+    const asset={...fields,preview_url:URL.createObjectURL(file)};
+    privateStickers.push(asset);
+    return asset;
+  }
+  const stickerReady=assetStore.then(db=>db&&new Promise(resolve=>{
+    const read=db.transaction('assets').objectStore('assets').getAll();
+    read.onsuccess=()=>{read.result.forEach(loadSticker);resolve();};
+    read.onerror=()=>resolve();
+  }));
+  async function storeSticker(file) {
+    const extension=file.name.split('.').at(-1).toLowerCase();
+    const asset_type=['gif','apng'].includes(extension)?'animated':/\.(mp4|mov|webm|m4v)$/i.test(file.name)?'video':'image';
+    const id=Date.now();
+    const record={id,name:file.name,file,asset_type,file_path:'/本地贴纸/'+id+'/'+file.name,available:true};
+    const db=await assetStore;
+    if(db) {
+      try {db.transaction('assets','readwrite').objectStore('assets').put(record,id);}
+      catch {/* The asset is still available for this page. */}
+    }
+    return loadSticker(record);
+  }
   const planRecords = new Map();
   const batches = new Map();
   const pushes = new Map();
@@ -17,12 +58,10 @@
   let nextCombination = 1;
   let nextBatch = 1;
   let nextPlan = 1;
-  const samples = key => Array.from({length:5},(_,i)=>{
-    const tag=key.toUpperCase()+String(i+1).padStart(2,'0');
-    const file_name=tag+' '+names[groups.indexOf(key)]+'.mp4';
-    return {id:i+1,label:tag,file_name,display_name:file_name,file_path:folder(key)+'/'+file_name,
-      duration:3,has_audio:false,width:360,height:640,size:4680};
-  });
+  const samples = key => exampleMedia[key].files.map((file,index)=>({
+    ...file,id:index+1,label:key.toUpperCase()+String(index+1).padStart(2,'0'),
+    file_name:file.name,display_name:file.name,file_path:folder(key)+'/'+file.name,
+  }));
   const classify = {category_path:['面部护理','示例素颜霜'],video_type:'AI剧情'};
   const sourceGroup = key => ({key,folder:folder(key),selected_materials:samples(key).map(item=>item.file_path)});
   const allPairs = () => samples('a').flatMap(a=>samples('b').map(b=>({a_path:a.file_path,b_path:b.file_path})));
@@ -130,9 +169,47 @@
   window.AutoCutBrowserFolders={
     ready,
     isLocal:path=>typeof path==='string'&&path.startsWith(localPrefix),
+    migrateExampleDraft(draft) {
+      const stale=groups.filter(key=>retiredFolders.has(draft['folder_'+key]));
+      if(!stale.length) return draft;
+      const migrated={...draft,preview:null,materialSelections:{...draft.materialSelections},materialSelectionMissing:{...draft.materialSelectionMissing}};
+      for(const key of stale) {
+        migrated['folder_'+key]=retiredFolders.get(draft['folder_'+key]);
+        migrated['scan'+key.toUpperCase()]=null;
+        migrated.materialSelections[key]=null;
+        delete migrated.materialSelectionMissing[key];
+      }
+      return migrated;
+    },
+    poster:path=>mediaByPath.get(path)?.poster || '',
+
+    chooseSticker(isVideo) {
+      return new Promise(resolve=>{
+        const input=document.createElement('input');
+        input.type='file';
+        input.accept=isVideo?'.mp4,.mov,.webm,.m4v':'.png,.jpg,.jpeg,.gif,.apng,.webp';
+        input.hidden=true;
+        const finish=value=>{input.remove();resolve(value);};
+        input.addEventListener('cancel',()=>finish(null),{once:true});
+        input.addEventListener('change',async()=>{
+          const file=input.files[0];
+          finish(file?await storeSticker(file):null);
+        },{once:true});
+        document.body.append(input);
+        input.click();
+      });
+    },
+    previewCombo(combo, actual) {
+      if(actual) {
+        const file=actualExports.get(String(combo.export_sequence??0).padStart(4,'0'));
+        return file ? previewUrl([file]) : '';
+      }
+      const files=(combo.segments??[]).map(segment=>mediaByPath.get(segment.path));
+      return files.length&&files.every(Boolean)?previewUrl(files):'';
+    },
     video:path=>{
       if(!path) return '';
-      if(!path.startsWith(localPrefix)) return './examples/sample.mp4';
+      if(!path.startsWith(localPrefix)) return mediaByPath.get(path)?.url||'';
       const existing=browserMedia.get(path);
       const dir=path.slice(0,path.lastIndexOf('/'));
       const entry=browserFolders.get(dir);
@@ -157,9 +234,12 @@
 
   function makePlan({name,source_groups,combination_overrides,theoretical_count,created_at=date,first_batch_count,output_dir=output,starion_requested=classify,start_sequence=nextSequence}) {
     const id = nextPlan++;
-    const material = source_groups.map(group=>new Map(samples(group.key).map(item=>[item.file_path,item])));
+    const material = source_groups.map(group=>{
+      const library=exampleFolders.find(key=>folder(key)===group.folder);
+      return new Map(samples(library??group.key).map(item=>[item.file_path,item]));
+    });
     const combinations=combination_overrides.map((row,index)=>{
-      const parts=source_groups.map(({key},groupIndex)=>material[groupIndex].get(row[key+'_path']) ?? [...material[groupIndex].values()][index%5]);
+      const parts=source_groups.map(({key},groupIndex)=>{const pool=material[groupIndex]; return pool.get(row[key+'_path']) ?? [...pool.values()][index%pool.size];});
       const segments=parts.map(item=>({name:item.file_name,path:item.file_path,label:item.label,duration:item.duration}));
       const [a,b]=parts;
       return { id:nextCombination++,plan_id:id,a_id:a.id,b_id:b.id,a_label:a.label,b_label:b.label,a_name:a.file_name,b_name:b.file_name,
@@ -206,10 +286,14 @@
     const record=planRecords.get(source);
     const done=mode==='done'?size:mode==='failed'?size-2:Math.max(1,Math.floor(size/3));
     const failed=mode==='failed'?2:0;
-    const files=record.combinations.slice(0,size).map((item,index)=>({
-      id:'video-'+item.id,source_combination_id:item.id,name:String(index+1).padStart(4,'0')+' '+item.label+'.mp4',
-      state:index<done?'done':index<done+failed?'failed':'uploading',poster_url:'./examples/cover.jpg',
-    }));
+    const files=record.combinations.slice(0,size).map((item,index)=>{
+      const media=item.segments.map(segment=>mediaByPath.get(segment.path));
+      const playable=media.length&&media.every(Boolean);
+      return {id:'video-'+item.id,source_combination_id:item.id,name:String(index+1).padStart(4,'0')+' '+item.label+'.mp4',
+        state:index<done?'done':index<done+failed?'failed':'uploading',
+        poster_url:playable?media[0].poster:'',
+        preview_url:playable?previewUrl(media):''};
+    });
     return {id,source_plan_id:source,name:model.name,created_at,source_generated_count:size,source_classification:record.classification,
       paused:mode==='paused',source_push_stats:{total:size,done,failed,active:mode==='active'?size-done:0},files,source_issues:{items:[]}};
   }
@@ -249,7 +333,15 @@
     if(snapshotView) {
       if((options.method||'GET')!=='GET') return fail('真实记录为只读。请打开模拟数据体验操作。',405);
       const entry=window.AutoCutReviewSnapshot[path];
-      return entry===undefined ? fail('找不到这条真实记录。',404) : json(entry);
+      if(entry===undefined) return fail('找不到这条真实记录。',404);
+      if(path.startsWith('/api/starion/push/plans/')&&entry.plan?.files?.length&&actualExports.size) {
+        const files=entry.plan.files.map(item=>{
+          const file=actualExports.get(item.name.match(/\b\d{4}\b/)?.[0]);
+          return file?{...item,poster_url:file.poster,preview_url:previewUrl([file])}:item;
+        });
+        return json({plan:{...entry.plan,files}});
+      }
+      return json(entry);
     }
     if(!path.startsWith('/api/')&&path!=='/health') return nativeFetch(input,options);
     const method=options.method||'GET';
@@ -257,6 +349,8 @@
     if(options.body&&typeof options.body==='string') {
       try{body=JSON.parse(options.body);}catch{return fail('请求内容无效。');}
     }
+    if(path==='/api/watermark-assets'&&method==='GET') {await stickerReady;return json(privateStickers);}
+    if(path==='/api/cbridge/watermark/layouts') return json({presets:[]});
     if(method==='GET'&&Object.hasOwn(reloadDefaults,path)) return json(reloadDefaults[path]);
     if(path==='/api/diagnostics/response') return json({ok:true});
     if(path==='/api/cbridge/workflow/preferences') {
@@ -273,15 +367,27 @@
     if(path==='/api/cbridge/workflow/sequence-state') return json({next_start_sequence:nextSequence,sequence_allocation:'batch'});
     if(path==='/api/settings/watermark-presets') {
       if(method==='POST') {
-        const preset={...body,id:'preset-'+(watermarkPresets.items.length+1),created_at:new Date().toISOString()};
+        if(watermarkPresets.items.some(preset=>preset.name===body.name))return fail('已存在同名水印方案。',409);
+        const preset={...body,id:crypto.randomUUID(),created_at:new Date().toISOString()};
         watermarkPresets.items.unshift(preset);
         watermarkPresets.last_used=preset;
+        persistPresets();
       }
       return json(watermarkPresets);
     }
     if(path.startsWith('/api/settings/watermark-presets/')&&method==='DELETE') {
       const id=decodeURIComponent(path.split('/').at(-1));
       watermarkPresets.items=watermarkPresets.items.filter(preset=>preset.id!==id);
+      if(watermarkPresets.last_used?.id===id)watermarkPresets.last_used=null;
+      persistPresets();
+      return json(watermarkPresets);
+    }
+    const usePreset=path.match(/^\/api\/settings\/watermark-presets\/([^/]+)\/use$/);
+    if(usePreset&&method==='POST') {
+      const match=watermarkPresets.items.find(preset=>preset.id===usePreset[1]);
+      if(!match)return fail('水印方案不存在。',404);
+      watermarkPresets.last_used=match;
+      persistPresets();
       return json(watermarkPresets);
     }
     if(path==='/api/scan') {
@@ -295,12 +401,12 @@
           return json(result);
         } catch {return fail('无法继续读取该文件夹，请重新选择。');}
       }
-      const key=groups.find(group=>folder(group)===body.path);
+      const key=exampleFolders.find(group=>folder(group)===body.path);
       const items=key?samples(key):[];
       return json({folder:body.path,count:items.length,items,failed:[],incomplete:false});
     }
     if(path==='/api/cbridge/video-durations') return json({items:(body.paths||[]).flatMap(path=>{
-      const duration=window.AutoCutBrowserFolders.isLocal(path)?browserMedia.get(path)?.duration:3;
+      const duration=window.AutoCutBrowserFolders.isLocal(path)?browserMedia.get(path)?.duration:mediaByPath.get(path)?.duration;
       return duration?[{path,duration}]:[];
     })});
     if(path==='/api/plans') return json(basicPlans());
@@ -377,8 +483,9 @@
       const dropdown=dialog.querySelector('select');
       const chooser=dialog.querySelector('input');
       const message=dialog.querySelector('[data-folder-message]');
-      for(const path of sourceGroupKey ? groups.map(folder) : [output]) dropdown.add(new Option(path,path));
-      dropdown.value=sourceGroupKey ? (groups.includes(sourceGroupKey)?folder(sourceGroupKey):folder('a')) : output;
+      for(const path of sourceGroupKey ? exampleFolders.map(folder) : [output]) dropdown.add(new Option(path,path));
+      const defaultFolder=groups.includes(sourceGroupKey)?folder(sourceGroupKey):folder('a');
+      dropdown.value=sourceGroupKey ? (exampleFolders.some(key=>folder(key)===initial)?initial:defaultFolder) : output;
       let chosen=null;
       const useLocal=(directoryName,files,handle)=>{
         files=files.filter(fileIsVideo);

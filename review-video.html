@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'">
+<title>视频预览 · 星策AutoCut</title>
+<link rel="icon" href="./autocut-mark.png">
+<style>
+  *{box-sizing:border-box}body{margin:0;background:#11151b;color:#f4f5f8;font:15px/1.5 system-ui,sans-serif}
+  main{width:min(100% - 32px,720px);margin:0 auto;padding:24px 0 40px}
+  h1{font-size:23px;margin:0 0 14px}video{display:block;max-width:100%;height:min(72dvh,720px);margin:0 auto;background:#000;border-radius:12px}
+  #clips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+  button{background:#242a33;color:inherit;min-height:36px;padding:7px 12px;border:1px solid #414955;border-radius:8px;cursor:pointer;font:inherit}
+  button[aria-pressed="true"]{background:#ebeff6;color:#141920}
+  #caption{color:#d1d7e1;margin:12px 0 0}
+</style>
+<main>
+  <h1 id="heading">视频预览</h1>
+  <video id="player" controls playsinline preload="metadata" aria-label="视频预览"></video>
+  <p id="caption" role="status"></p>
+  <div id="clips" aria-label="组合片段"></div>
+</main>
+<script src="./example-media.js?v=20261210-real-clips"></script>
+<script src="./review-video.js?v=20261210-real-clips"></script>
+</html>

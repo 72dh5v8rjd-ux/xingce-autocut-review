@@ -3279,3 +3279,24 @@ html:has(#overlengthPickerModal) .toast-stack:not(:has(.toast.error)) { z-index:
   .browser-native-note { flex: 1 1 100%; order: -1; text-align: right; }
   .wizard-footer:has(.browser-native-note) { flex-wrap: wrap; }
 }
+
+.push-clip-play {
+  position: absolute;
+  right: var(--sp-md);
+  bottom: var(--sp-md);
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: #fff !important;
+  background: rgba(18,22,30,.83);
+}
+.push-clip-play:hover { background: #141720; }
+
+.browser-material-option { position: relative; min-width: 0; }
+.browser-material-option .material-picker-item { width: 100%; height: 100%; }
+.browser-material-option .browser-material-play { top: 30px; left: 33px; bottom: auto; right: auto; }
+.browser-clip-dialog { width: min(660px, calc(100vw - 32px)); }
+.browser-clip-dialog .modal-header h2 { min-width: 0; overflow-wrap: anywhere; }
+.browser-clip-dialog video { display: block; width: 100%; max-height: 72dvh; background: #101217; }
