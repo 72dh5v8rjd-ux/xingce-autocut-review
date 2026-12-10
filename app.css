@@ -3036,12 +3036,36 @@ html:has(#overlengthPickerModal) .toast-stack:not(:has(.toast.error)) { z-index:
 .mac-plan-nav > .mac-back-button { min-height: var(--h-lg); padding-inline: var(--sp-xl); font-size: var(--fs-md); }
 .mac-plan-stats { grid-template-columns: repeat(3, minmax(0,1fr)) minmax(160px,1.5fr); }
 .mac-batch-progress-stat dd { display: grid; gap: var(--sp-sm); padding-inline: var(--sp-md); font-size: var(--fs-md); }
-.mac-batch-grid-panel .matrix-cell:disabled { cursor: default; }
-.mac-batch-grid-panel .matrix-cell:disabled:hover { transform: none; }
-.mac-batch-grid-panel .matrix-row-label { grid-column: 1; }
-.mac-batch-grid-panel .mac-row-menu { width: max-content; }
-.mac-batch-grid-panel .mac-row-menu .solo-catalog-menu { position: fixed; inset-inline-end: auto; width: 140px; }
-.mac-batch-grid-panel .matrix-cell { display: grid; place-items: center; padding: 0; }
+.mac-batch-grid-body { display: grid; gap: var(--sp-md); padding: 0 var(--sp-2xl) var(--sp-xl); }
+.mac-batch-tiles { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: var(--sp-xs); }
+.mac-batch-tile {
+  min-height: 40px; min-width: 0; padding: 4px 0; border: 1px solid transparent;
+  border-radius: var(--r-sm); color: var(--ink); font: inherit; font-variant-numeric: tabular-nums;
+  background: var(--work-status-bg, color-mix(in srgb, var(--work-status-ink) 14%, var(--surface-1)));
+  cursor: pointer;
+}
+.mac-batch-tile:hover { border-color: var(--work-status-ink); }
+.mac-batch-tile[aria-pressed="true"] { outline: 2px solid var(--blue); outline-offset: 1px; font-weight: var(--fw-semibold); }
+.mac-batch-tile:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.mac-batch-grid-body .matrix-legend { flex-wrap: wrap; margin: 0; padding: 0; }
+.mac-batch-grid-body .legend-dot { background: var(--work-status-ink); }
+.mac-batch-selection {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: var(--sp-sm) var(--sp-md); padding-top: var(--sp-md); border-top: 1px solid var(--line);
+}
+.mac-batch-selected-info, .mac-batch-selected-parts {
+  display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-xs) var(--sp-sm); min-width: 0;
+}
+.mac-batch-selected-parts > span { max-width: 100%; overflow-wrap: anywhere; }
+.mac-batch-plus { margin-inline-end: var(--sp-xs); color: var(--ink-2); }
+.mac-batch-selected-error { flex-basis: 100%; margin: 0; color: var(--work-status-red); overflow-wrap: anywhere; }
+@media (max-width: 700px) {
+  .mac-batch-grid-body { padding-inline: var(--sp-lg); }
+  .mac-batch-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+@media (pointer: coarse) {
+  .mac-batch-tile { min-height: 44px; }
+}
 @media (min-width: 701px) and (max-width: 1120px) {
   .mac-queue-record { grid-template-columns: minmax(125px,1fr) 76px minmax(138px,1fr) minmax(170px,auto); }
 }
@@ -3072,10 +3096,6 @@ html:has(#overlengthPickerModal) .toast-stack:not(:has(.toast.error)) { z-index:
 .mac-row-details { min-width: 84px; }
 .mac-row-folder { min-width: 124px; }
 .mac-queue-record { grid-template-columns: minmax(112px,1.15fr) 78px minmax(145px,1fr) 132px minmax(294px,auto); }
-.mac-batch-grid-panel .matrix-cell[data-status-tone]::after,
-.mac-batch-grid-panel [data-status-tone] .legend-dot { background: var(--work-status-ink); }
-.mac-batch-grid-panel span.matrix-cell.pending { cursor: default; }
-.mac-batch-grid-panel span.matrix-cell.pending:hover { transform: none; border-color: var(--line-2); }
 @media (min-width: 801px) and (max-width: 1200px) {
   .mac-queue-record { grid-template-columns: minmax(100px,1fr) 72px minmax(140px,1fr) minmax(280px,auto); }
 }

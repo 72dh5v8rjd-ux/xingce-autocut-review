@@ -5655,7 +5655,7 @@ async function loadPlanView(silent = false) {
   }
   if (state.plan?.id !== plan.id || (macLocal && macPlanBatch?.batch?.id !== batchDetail?.batch?.id)) {
     state.planDurationPage = 0;
-    macPlanPage = 0;
+    macSelectedBatchComboId = null;
     if (macLocal) {
       state.matrixFilter = "all";
       state.bulkSelectMode = false;
@@ -5917,30 +5917,26 @@ function macPlanFilters(items, selected, action, attribute, label) {
     `<button type="button" data-action="${action}" data-${attribute}="${key}" aria-pressed="${selected === key}">${name}${count === undefined ? "" : `<span>${count}</span>`}</button>`).join("")}</div>`;
 }
 
-function macBatchActionButton(batchId, category, { menu = false, comboId } = {}) {
+function macBatchActionButton(batchId, category, { comboId } = {}) {
   const action = { active: ["pause", "暂停"], paused: ["resume", "继续"], failed: ["retry", "重新生成"] }[category];
   if (!batchId || !action) return "";
   const [operation, label] = action;
-  return `<button type="button" class="${menu ? "solo-catalog-option" : "button ghost mac-batch-operation"}" data-action="mac-batch-control"
+  return `<button type="button" class="button ghost mac-batch-operation" data-action="mac-batch-control"
     data-batch-id="${batchId}" data-operation="${operation}" ${snapshotDisabled()} ${comboId ? `data-combo-id="${comboId}"` : ""}>${label}</button>`;
 }
 
-function renderMacCombinationActions(combo, status, cell) {
-  if (status === "pending") return `<span ${cell}></span>`;
-  const preview = status === "done" ? window.AutoCutBrowserFolders.previewCombo(combo,isPublicSnapshot()) : "";
-  const operation = status === "done"
-    ? preview
-      ? `<a class="solo-catalog-option" href="${escapeAttr(preview)}" target="_blank" rel="noopener">预览成片</a>`
-      : `<button class="solo-catalog-option" disabled title="成片文件保存在本机。">预览成片</button>`
-    : macBatchActionButton(macPlanBatch?.batch?.id, status, { menu: true, comboId: status === "failed" ? combo.id : undefined });
-  return `<details class="solo-catalog-picker mac-row-menu" id="planComboMenu${combo.id}" data-solo-catalog="combo-actions">
-    <summary ${cell}></summary>
-    <div class="solo-catalog-menu"><div class="solo-catalog-list">${operation}</div></div>
-  </details>`;
+function renderMacCombinationAction(comboId, combo, status) {
+  if (status !== "done") {
+    return macBatchActionButton(macPlanBatch?.batch?.id, status, { comboId: status === "failed" ? comboId : undefined });
+  }
+  if (!combo) return "";
+  const preview = window.AutoCutBrowserFolders.previewCombo(combo, isPublicSnapshot());
+  return preview
+    ? `<a class="button ghost" href="${escapeAttr(preview)}" target="_blank" rel="noopener">预览成片</a>`
+    : '<button class="button ghost" disabled title="成片文件保存在本机。">预览成片</button>';
 }
 
-const MAC_PLAN_PAGE_SIZE = 60;
-let macPlanPage = 0;
+let macSelectedBatchComboId = null;
 let macPlanBatchId = Number(localStorage.getItem("autocut.macPlanBatchId")) || 0;
 let macPlanBatch = null;
 
@@ -5977,52 +5973,55 @@ async function readMacPlanBatch(planId, batchId) {
 
 function macBatchCombinations() {
   const combos = new Map((state.matrix?.combinations || []).map(combo => [combo.id, combo]));
-  return (macPlanBatch?.items || []).flatMap(item => {
-    const combo = combos.get(item.combination_id);
-    return combo ? [{ item, combo }] : [];
-  });
+  return [...(macPlanBatch?.items || [])]
+    .sort((left, right) => (left.item_order ?? 0) - (right.item_order ?? 0))
+    .map(item => ({ item, combo: combos.get(item.combination_id) }));
 }
 
 function renderMacBatchGrid() {
   const rows = macBatchCombinations();
-  const pages = Math.max(1, Math.ceil(rows.length / MAC_PLAN_PAGE_SIZE));
-  macPlanPage = Math.max(0, Math.min(macPlanPage, pages - 1));
-  const start = macPlanPage * MAC_PLAN_PAGE_SIZE;
-  const page = rows.slice(start, start + MAC_PLAN_PAGE_SIZE);
-  const aLabels = [...new Set(page.map(({ combo }) => combo.a_label || "A"))];
-  const bLabels = [...new Set(page.map(({ combo }) => combo.b_label || "B"))];
-  const groups = new Map();
-  for (const row of page) {
-    const key = `${row.combo.a_label || "A"}:${row.combo.b_label || "B"}`;
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(row);
-  }
   const paused = macPlanBatch?.queuePaused || Number(macPlanBatch?.batch?.batch_paused);
-  const renderCell = ({ item, combo }) => {
-    const status = item.status === "generated" ? "done"
-      : item.status === "failed" ? "failed"
-      : paused ? "paused" : item.job_status === "processing" ? "active" : "pending";
-    const names = combo.segments?.map(segment => segment.name).join(" + ") || "";
-    const title = [combo.label, MAC_BATCH_STATUS_LABELS[status], item.error_message, names].filter(Boolean).join(" · ");
-    const cell = `class="matrix-cell ${status === "done" ? "generated" : status}" data-status-tone="${status}" title="${escapeAttr(title)}" aria-label="${escapeAttr(title)}"`;
-    return renderMacCombinationActions(combo, status, cell);
-  };
+  const statusFor = item => item.status === "generated" ? "done"
+    : item.status === "failed" ? "failed"
+    : paused ? "paused" : item.job_status === "processing" ? "active" : "pending";
+  const selected = rows.find(({ item }) => item.combination_id === macSelectedBatchComboId) || rows[0];
+
+  const tiles = rows.map(({ item }, index) => {
+    const status = statusFor(item);
+    const number = String(index + 1).padStart(2, "0");
+    const active = item === selected.item;
+    return `<button type="button" class="mac-batch-tile" data-action="mac-select-batch-combo"
+      data-combo-id="${item.combination_id}" data-status-tone="${status}"
+      aria-pressed="${active}" aria-label="第 ${number} 条，${MAC_BATCH_STATUS_LABELS[status]}">${number}</button>`;
+  }).join("");
+
   return `<section class="mac-list-panel mac-batch-grid-panel" aria-labelledby="macCombinationTitle">
-    <div class="mac-panel-top"><div><h2 id="macCombinationTitle" tabindex="-1">目标组合</h2><p>本次生成 ${macPlanBatch?.batch?.requested_count || 0} 条</p></div></div>
-    ${rows.length ? `<div class="matrix-scroll"><div class="matrix-grid" style="grid-template-columns:54px repeat(${bLabels.length},40px)">
-      <span class="matrix-label"></span>${bLabels.map(label => `<span class="matrix-label">${escapeHtml(label)}</span>`).join("")}
-      ${aLabels.map((label, index) => `<span class="matrix-label matrix-row-label" style="grid-row:${index + 2}">${escapeHtml(label)}</span>
-        ${bLabels.map((b, col) => {
-          const stack = groups.get(`${label}:${b}`);
-          return stack ? `<div class="matrix-combination-stack" style="grid-area:${index + 2}/${col + 2}">${stack.map(renderCell).join("")}</div>` : "";
-        }).join("")}`).join("")}</div></div>
-      <div class="matrix-legend">${Object.entries(MAC_BATCH_STATUS_LABELS).map(([status, label]) =>
-        `<span class="legend-item" data-status-tone="${status}"><i class="legend-dot" aria-hidden="true"></i>${label}</span>`).join("")}</div>`
-      : '<p class="mac-list-empty">本计划还没有生成批次</p>'}
-    ${pages > 1 ? `<div class="mac-list-pagination"><span>第 ${start + 1}–${start + page.length} 条，共 ${rows.length} 条</span><div>
-      <button class="button ghost" data-action="mac-plan-page" data-delta="-1" ${macPlanPage ? "" : "disabled"}>上一页</button>
-      <span>${macPlanPage + 1} / ${pages}</span><button class="button ghost" data-action="mac-plan-page" data-delta="1" ${macPlanPage + 1 < pages ? "" : "disabled"}>下一页</button></div></div>` : ""}
+    <div class="mac-panel-top"><div><h2 id="macCombinationTitle">目标组合</h2><p>本次生成 ${macPlanBatch?.batch?.requested_count ?? rows.length} 条</p></div></div>
+    ${selected ? `<div class="mac-batch-grid-body">
+      <div class="mac-batch-tiles" role="group" aria-label="本批成片">${tiles}</div>
+      <div class="matrix-legend" aria-label="成片状态">${Object.entries(MAC_BATCH_STATUS_LABELS).map(([status, label]) =>
+        `<span class="legend-item" data-status-tone="${status}"><i class="legend-dot" aria-hidden="true"></i>${label}</span>`).join("")}</div>
+      ${renderMacBatchSelection(selected, rows.indexOf(selected) + 1, statusFor(selected.item))}
+    </div>` : '<p class="mac-list-empty">本计划还没有生成批次</p>'}
   </section>`;
+}
+
+function renderMacBatchSelection({ item, combo }, index, status) {
+  const segments = combo?.segments || [];
+  const parts = combo?.label ? combo.label.split(/\s*\+\s*/)
+    : (segments.length ? segments.map(segment => segment.label || segment.name) : [combo?.a_label, combo?.b_label]).filter(Boolean);
+  const number = String(index).padStart(2, "0");
+  return `<div class="mac-batch-selection">
+    <div class="mac-batch-selected-info" aria-live="polite">
+      <strong>第 ${number} 条</strong>
+      ${macPlanBadge(MAC_BATCH_STATUS_LABELS[status], status)}
+      <div class="mac-batch-selected-parts" aria-label="完整素材组合">${parts.length ? parts.map((part, position) =>
+        `<span title="${escapeAttr(segments[position]?.name || part)}">${position ? '<span class="mac-batch-plus" aria-hidden="true">+</span>' : ""}${escapeHtml(part)}</span>`).join("")
+        : '<span>素材组合暂不可用</span>'}</div>
+    </div>
+    ${renderMacCombinationAction(item.combination_id, combo, status)}
+    ${item.error_message ? `<p class="mac-batch-selected-error">${escapeHtml(item.error_message)}</p>` : ""}
+  </div>`;
 }
 
 function macPlanElapsed(ms) {
@@ -7711,7 +7710,7 @@ function positionSoloPicker(picker) {
   const openAbove = after < popup.getBoundingClientRect().height && before > after;
   picker.classList.toggle("opens-above", openAbove);
   picker.style.setProperty("--solo-menu-available", `${Math.max(gap, openAbove ? before : after)}px`);
-  if (picker.matches(".mac-batch-grid-panel .mac-row-menu, .mac-timing-hint")) {
+  if (picker.matches(".mac-timing-hint")) {
     const sidebarRight = document.querySelector(".sidebar")?.getBoundingClientRect().right ?? 0;
     const left = Math.max(sidebarRight + 8, Math.min(window.innerWidth - popup.offsetWidth - 8, rect.left));
     popup.style.left = `${left}px`;
@@ -7731,8 +7730,8 @@ document.addEventListener("toggle", event => {
 }, true);
 
 document.addEventListener("scroll", event => {
-  if (event.target?.closest?.(".mac-row-menu, .mac-timing-hint")) return;
-  const picker = document.querySelector(".mac-batch-grid-panel .mac-row-menu[open], .mac-timing-hint[open]");
+  if (event.target?.closest?.(".mac-timing-hint")) return;
+  const picker = document.querySelector(".mac-timing-hint[open]");
   if (picker) positionSoloPicker(picker);
 }, true);
 
@@ -7960,7 +7959,7 @@ document.addEventListener("click", async (event) => {
   const button = event.target.closest("[data-action]");
   if (!button) return;
   const action = button.dataset.action;
-  const useFeedback = !["wizard-step", "edit-watermark-layer", "fullscreen-watermark-preview", "toggle-watermark-playback", "toggle-watermark-mute"].includes(action);
+  const useFeedback = !["mac-select-batch-combo", "wizard-step", "edit-watermark-layer", "fullscreen-watermark-preview", "toggle-watermark-playback", "toggle-watermark-mute"].includes(action);
   if (useFeedback && !beginButtonFeedback(button)) return;
   const wizardAtClick = macSoloWizard() ? state.wizard : null;
   const createPlanClickedAt = action === "create-plan" ? Date.now() : undefined;
@@ -8697,14 +8696,10 @@ document.addEventListener("click", async (event) => {
       window.scrollTo(0, 0);
     } else if (action === "matrix-filter") {
       state.matrixFilter = button.dataset.filter;
-      macPlanPage = 0;
       renderPlanDashboard(true);
-    } else if (action === "mac-plan-page") {
-      macPlanPage += Number(button.dataset.delta);
+    } else if (action === "mac-select-batch-combo") {
+      macSelectedBatchComboId = Number(button.dataset.comboId);
       renderPlanDashboard(true);
-      const heading = document.getElementById("macCombinationTitle");
-      heading?.focus({ preventScroll: true });
-      heading?.scrollIntoView({ block: "nearest" });
     } else if (action === "toggle-bulk-mode") {
       toggleBulkMode();
     } else if (action === "toggle-bulk-combo") {
