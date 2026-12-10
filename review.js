@@ -26,6 +26,131 @@
   const classify = {category_path:['面部护理','示例素颜霜'],video_type:'AI剧情'};
   const sourceGroup = key => ({key,folder:folder(key),selected_materials:samples(key).map(item=>item.file_path)});
   const allPairs = () => samples('a').flatMap(a=>samples('b').map(b=>({a_path:a.file_path,b_path:b.file_path})));
+  const browserFolders = new Map();
+  const browserMedia = new Map();
+  const localPrefix = '/本地文件夹/';
+  const memoryStore = new Promise(resolve => {
+    const request = indexedDB.open('AutoCutBrowserFolders',1);
+    request.onupgradeneeded = () => request.result.createObjectStore('folders');
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => resolve(null);
+    request.onblocked = () => resolve(null);
+  }).catch(() => null);
+
+  async function fromHandle(handle) {
+    const files = [];
+    for await (const entry of handle.values()) {
+      if (entry.kind==='file' && /\.(mp4|mov|webm|m4v|avi|mkv|mpeg|mpg|3gp)$/i.test(entry.name)) files.push(await entry.getFile());
+    }
+    return files;
+  }
+
+  const fileIsVideo = file => file.type.startsWith('video/') || /\.(mp4|mov|webm|m4v|avi|mkv|mpeg|mpg|3gp)$/i.test(file.name);
+
+  function probeBrowserVideo(file, url) {
+    return new Promise(resolve => {
+      const media=document.createElement('video');
+      media.preload='metadata';
+      const finish=details=>{
+        clearTimeout(timeout);
+        media.onloadedmetadata=null;
+        media.onerror=null;
+        media.removeAttribute('src');
+        media.load();
+        resolve(details);
+      };
+      const timeout=setTimeout(()=>finish(null),8000);
+      media.onloadedmetadata=()=>{
+        const {duration,videoWidth,videoHeight}=media;
+        finish(Number.isFinite(duration)&&duration>0&&videoWidth>0
+          ? {duration,width:videoWidth,height:videoHeight} : null);
+      };
+      media.onerror=()=>finish(null);
+      media.src=url;
+    });
+  }
+
+  async function scanBrowserFolder(path, entry) {
+    if(entry.scanning) return entry.scanning;
+    const reading=(async()=>{
+      const files=entry.handle ? await fromHandle(entry.handle) : entry.files;
+      const sorted=files.filter(fileIsVideo).sort((a,b)=>a.name.localeCompare(b.name,'zh-CN',{numeric:true}));
+      const present=new Set(sorted.map(file=>path+'/'+file.name));
+      for(const [key,media] of browserMedia) {
+        if(key.startsWith(path+'/')&&!present.has(key)) {URL.revokeObjectURL(media.url);browserMedia.delete(key);}
+      }
+      const results=[];
+      for(let index=0;index<sorted.length;index+=4) {
+        results.push(...await Promise.all(sorted.slice(index,index+4).map(async (file,offset)=>{
+          const fullPath=path+'/'+file.name;
+          const key=file.size+':'+file.lastModified;
+          let media=browserMedia.get(fullPath);
+          if(media?.signature!==key) {
+            if(media) URL.revokeObjectURL(media.url);
+            const url=URL.createObjectURL(file);
+            const details=await probeBrowserVideo(file,url);
+            if(!details) {URL.revokeObjectURL(url);browserMedia.delete(fullPath);return null;}
+            media={url,...details,signature:key};
+            browserMedia.set(fullPath,media);
+          }
+          return {id:index+offset+1,file_name:file.name,display_name:file.name,file_path:fullPath,
+            duration:media.duration,width:media.width,height:media.height,size:file.size};
+        })));
+      }
+      return {folder:path,count:results.filter(Boolean).length,items:results.filter(Boolean)};
+    })();
+    entry.scanning=reading;
+    try{return await reading;}finally{entry.scanning=null;}
+  }
+
+  async function saveHandle(path, handle) {
+    const db=await memoryStore;
+    if (!db) return;
+    try {db.transaction('folders','readwrite').objectStore('folders').put({path,handle},path);}
+    catch {/* The selected folder still works for the current page. */}
+  }
+
+  const ready=memoryStore.then(db=>{
+    if(!db) return [];
+    return new Promise(resolve=>{
+      const request=db.transaction('folders').objectStore('folders').getAll();
+      request.onsuccess=()=>resolve(request.result);
+      request.onerror=()=>resolve([]);
+    });
+  }).then(async entries=>{
+    const granted=await Promise.all(entries.map(async ({path,handle})=>{
+      try {
+        if(await handle.queryPermission({mode:'read'})==='granted') browserFolders.set(path,{handle,files:[],scanning:null});
+      } catch {/* The browser can ask for access again through the picker. */}
+    }));
+    return granted;
+  });
+
+  const browserPreviewReads=new Set();
+  window.AutoCutBrowserFolders={
+    ready,
+    isLocal:path=>typeof path==='string'&&path.startsWith(localPrefix),
+    video:path=>{
+      if(!path) return '';
+      if(!path.startsWith(localPrefix)) return './examples/sample.mp4';
+      const existing=browserMedia.get(path);
+      const dir=path.slice(0,path.lastIndexOf('/'));
+      const entry=browserFolders.get(dir);
+      if(!existing&&entry&&!browserPreviewReads.has(path)) {
+        browserPreviewReads.add(path);
+        void scanBrowserFolder(dir,entry).then(()=>{
+          const url=browserMedia.get(path)?.url;
+          if(!url) return;
+          if(state.view==='new'&&state.wizard?.step===4) updateWatermarkPreview();
+          for(const element of document.querySelectorAll('video[data-browser-media]')) {
+            if(element.dataset.browserMedia===path&&!element.getAttribute('src')) element.src=url;
+          }
+        }).catch(()=>{}).finally(()=>browserPreviewReads.delete(path));
+      }
+      return existing?.url||'';
+    },
+  };
+
   const json = (body,status=200) => Response.json(body,{status});
   const fail = (error,status=400) => json({error},status);
   const basicPlans = () => [...planRecords.values()].map(({plan})=>plan).reverse();
@@ -160,11 +285,24 @@
       return json(watermarkPresets);
     }
     if(path==='/api/scan') {
+      if(window.AutoCutBrowserFolders.isLocal(body.path)) {
+        await ready;
+        const entry=browserFolders.get(body.path);
+        if(!entry) return fail('浏览器需要重新授权，请再次选择本地文件夹。');
+        try {
+          const result=await scanBrowserFolder(body.path,entry);
+          if(!result.count) return fail('文件夹里没有浏览器可读取的视频。请尝试 MP4 (H.264) 或 WebM。');
+          return json(result);
+        } catch {return fail('无法继续读取该文件夹，请重新选择。');}
+      }
       const key=groups.find(group=>folder(group)===body.path);
       const items=key?samples(key):[];
       return json({folder:body.path,count:items.length,items,failed:[],incomplete:false});
     }
-    if(path==='/api/cbridge/video-durations') return json({durations:Object.fromEntries((body.paths||[]).map(path=>[path,3]))});
+    if(path==='/api/cbridge/video-durations') return json({items:(body.paths||[]).flatMap(path=>{
+      const duration=window.AutoCutBrowserFolders.isLocal(path)?browserMedia.get(path)?.duration:3;
+      return duration?[{path,duration}]:[];
+    })});
     if(path==='/api/plans') return json(basicPlans());
     if(path==='/api/batches') return json([...batches.values()].reverse().map(batchData));
     const batchPath=path.match(/^\/api\/batches\/(\d+)(?:\/(pause|resume|retry))?$/);
@@ -220,20 +358,64 @@
     return fail('外网评审版使用示例素材，此功能在本机工作台完成。',404);
   };
 
-  // The browser replaces the native folder panel with a selection of bundled examples.
-  window.webkit={messageHandlers:{chooseFolder:{postMessage(initial) {
+  window.AutoCutBrowserFolders.choose=function (initial) {
     return new Promise(resolve=>{
+      const target=state.folderTarget;
+      const sourceGroupKey=typeof target==='string' && target.startsWith('folder_') ? target.slice(7) : null;
       const dialog=document.createElement('dialog');
       dialog.className='modal review-picker';
       dialog.setAttribute('aria-labelledby','reviewFolderTitle');
-      dialog.innerHTML='<form method="dialog"><div class="modal-header"><h2 id="reviewFolderTitle">选择示例文件夹</h2></div><label>示例目录<select class="input"></select></label><div class="modal-footer"><button class="button ghost" value="cancel">取消</button><button class="button primary" value="select">选择</button></div></form>';
+      dialog.innerHTML=`<form method="dialog">
+        <div class="modal-header"><h2 id="reviewFolderTitle">选择文件夹</h2></div>
+        <div class="review-folder-options">
+          ${sourceGroupKey ? '<button type="button" class="button primary" data-local>选择本地文件夹</button><p class="field-help" data-folder-message></p>' : '<p class="field-help">选择示例导出位置。本地导出位置在 Mac 工作台设置。</p>'}
+          <label>示例目录<select class="input"></select></label>
+          <input type="file" webkitdirectory multiple hidden>
+        </div>
+        <div class="modal-footer"><button class="button ghost" value="cancel">取消</button><button class="button ghost" value="sample">使用示例目录</button></div>
+      </form>`;
       const dropdown=dialog.querySelector('select');
-      for(const path of [...groups.map(folder),output]) dropdown.add(new Option(path,path));
-      const target=state.folderTarget;
-      dropdown.value=target==='output_dir'?output:groups.includes(target?.slice(7))?folder(target.slice(7)):initial||output;
-      dialog.addEventListener('close',()=>{resolve(dialog.returnValue==='select'?dropdown.value:null);dialog.remove();},{once:true});
+      const chooser=dialog.querySelector('input');
+      const message=dialog.querySelector('[data-folder-message]');
+      for(const path of sourceGroupKey ? groups.map(folder) : [output]) dropdown.add(new Option(path,path));
+      dropdown.value=sourceGroupKey ? (groups.includes(sourceGroupKey)?folder(sourceGroupKey):folder('a')) : output;
+      let chosen=null;
+      const useLocal=(directoryName,files,handle)=>{
+        files=files.filter(fileIsVideo);
+        if(!files.length) {
+          message.textContent='该文件夹的第一层没有视频，请选择其他文件夹。';
+          return;
+        }
+        const path=localPrefix+sourceGroupKey.toUpperCase()+'/'+directoryName;
+        browserFolders.set(path,{handle,files,scanning:null});
+        if(handle) void saveHandle(path,handle);
+        chosen=path;
+        dialog.close('local');
+      };
+      chooser.addEventListener('change',()=>{
+        const files=[...chooser.files];
+        const name=files[0]?.webkitRelativePath.split('/')[0] || '所选目录';
+        useLocal(name,files.filter(file=>file.webkitRelativePath.split('/').length===2));
+        chooser.value='';
+      });
+      dialog.querySelector('[data-local]')?.addEventListener('click',async()=>{
+        message.textContent='';
+        if(typeof window.showDirectoryPicker==='function') {
+          try {
+            const prior=browserFolders.get(initial)?.handle;
+            const handle=await window.showDirectoryPicker({id:'autocut-source',mode:'read',...(prior?{startIn:prior}:{})});
+            useLocal(handle.name,await fromHandle(handle),handle);
+            return;
+          } catch(error) {
+            if(error.name==='AbortError') return;
+            message.textContent='请在浏览器文件选择器中选择本地文件夹。';
+          }
+        }
+        chooser.click();
+      });
+      dialog.addEventListener('close',()=>{resolve(dialog.returnValue==='sample'?dropdown.value:chosen);dialog.remove();},{once:true});
       document.body.append(dialog);
       dialog.showModal();
     });
-  }}}};
+  };
 })();

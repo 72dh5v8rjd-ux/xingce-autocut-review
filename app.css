@@ -3269,3 +3269,13 @@ html:has(#overlengthPickerModal) .toast-stack:not(:has(.toast.error)) { z-index:
 .review-picker::backdrop { background: rgba(20,20,30,.38); }
 .review-picker .modal-footer { justify-content: flex-end; }
 .review-picker label { display: grid; gap: var(--sp-md); padding: var(--sp-xl); }
+
+.review-folder-options { display: grid; gap: var(--sp-md); padding: var(--sp-xl); }
+.review-folder-options label { padding: 0; }
+.review-folder-options .field-help:empty { display: none; }
+.browser-native-note { color: var(--ink-2); font-size: var(--fs-sm); }
+.app-shell .browser-native-action { display: inline-flex; align-items: center; justify-content: center; color: #fff; text-decoration: none; }
+@media (max-width: 670px) {
+  .browser-native-note { flex: 1 1 100%; order: -1; text-align: right; }
+  .wizard-footer:has(.browser-native-note) { flex-wrap: wrap; }
+}

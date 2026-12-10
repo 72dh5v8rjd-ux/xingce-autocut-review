@@ -1922,7 +1922,7 @@ async function openMaterialPicker(rowIndex, segment) {
           const active = path === currentPath;
           return `<button class="material-picker-item ${active ? "selected" : ""}"
             data-action="choose-preview-material" data-item-index="${index}">
-            <video muted preload="metadata" src="./examples/sample.mp4"></video>
+            <video muted preload="metadata" data-browser-media="${escapeAttr(path)}" src="${escapeAttr(window.AutoCutBrowserFolders.video(path))}"></video>
             <span><strong>${escapeHtml(name)}</strong><small>${active ? "当前正在使用" : `${shellSourceTitle(segment)} · 第 ${index + 1} 条`}</small><small class="material-duration">${Number(item.duration || 0) ? `时长：${formatDuration(item.duration)}` : "时长读取中…"}</small></span>
             <em>${active ? "当前素材" : "选择替换"}</em>
           </button>`;
@@ -2018,7 +2018,7 @@ async function openSourceMaterialPicker(segment) {
           const active = selected.has(materialPathKey(path));
           return `<button class="material-picker-item source-material-choice ${active ? "selected" : ""}"
             data-action="toggle-source-material" data-item-index="${index}" aria-pressed="${active}">
-            <video muted preload="metadata" src="./examples/sample.mp4"></video>
+            <video muted preload="metadata" data-browser-media="${escapeAttr(path)}" src="${escapeAttr(window.AutoCutBrowserFolders.video(path))}"></video>
             <span><strong>${escapeHtml(name)}</strong><small>${shellSourceTitle(segment)} · 第 ${index + 1} 条</small><small class="material-duration">${Number(item.duration || 0) ? `时长：${formatDuration(item.duration)}` : "时长读取中…"}</small></span>
             <em>${active ? "✓ 已选择" : "选择"}</em>
           </button>`;
@@ -2447,6 +2447,7 @@ async function bootstrap() {
     return;
   }
   if (macLocal) {
+    await window.AutoCutBrowserFolders.ready;
     try { workspaceMode = await api("/api/workspace-mode"); } catch (error) { workspaceModeError = error.message; }
     await Promise.allSettled(Object.keys(bootstrapResources).filter(key => key !== "tags").map(key => loadBootstrapResource(key)));
     if (state.view !== "exited") await navigate("new");
@@ -2934,7 +2935,7 @@ function musicAuditionSource(segment) {
 function selectedSourcePreview(segment) {
   if (!segment || !enabledSourceSegments().includes(segment)) return "";
   const path = selectedMaterialPaths(segment)[0];
-  return path ? `./examples/sample.mp4` : "";
+  return window.AutoCutBrowserFolders.video(path);
 }
 
 function replacePreviewSource(media, source) {
@@ -3835,6 +3836,7 @@ function renderWizard(keepViewport = true) {
   setPage(macLocal ? "单人剪辑" : "新建剪辑计划", "一次定义范围，多天持续生成");
   const w = state.wizard;
   const solo = macSoloWizard();
+  const usesLocalMedia = solo && sourceSegments(w).some(key => window.AutoCutBrowserFolders.isLocal(w["folder_" + key]));
   if (solo && w.step === 1 && w.solo_plan_started_ms === undefined) w.solo_plan_started_ms = Date.now();
   const presets = priorityPresetMeta(w);
   let confirmCheck = null;
@@ -4019,7 +4021,9 @@ function renderWizard(keepViewport = true) {
           <div class="spacer"></div>
           ${w.step < 5
             ? `<button class="button primary large" data-action="wizard-next" ${w.preview_loading ? "disabled" : ""}>${w.preview_loading ? "正在准备…" : "下一步"}</button>`
-            : `<button class="button primary large" data-action="create-plan" ${w.preview_loading || !plannedPreviewRows(w).length || (confirmCheck && (!confirmCheck.rows.length || confirmCheck.exceeded || confirmCheck.unknown || confirmCheck.duplicates)) ? "disabled" : ""}>${w.preview_loading ? "正在准备…" : solo || w.first_batch_count > 0 ? "创建计划并开始" : "创建计划"}</button>`}
+            : usesLocalMedia
+              ? `<span class="browser-native-note">正式导出请在 Mac 工作台重新选择素材。</span><a class="button primary large browser-native-action" href="http://127.0.0.1:8767/" target="_blank" rel="noopener">打开本机工作台</a>`
+              : `<button class="button primary large" data-action="create-plan" ${w.preview_loading || !plannedPreviewRows(w).length || (confirmCheck && (!confirmCheck.rows.length || confirmCheck.exceeded || confirmCheck.unknown || confirmCheck.duplicates)) ? "disabled" : ""}>${w.preview_loading ? "正在准备…" : solo || w.first_batch_count > 0 ? "创建计划并开始" : "创建计划"}</button>`}
         </div>
       </section>
     </div>`);
@@ -7233,14 +7237,7 @@ function watermarkAssetCard(asset) {
 }
 
 async function pickMacFolder(initial) {
-  const chooser = window.webkit?.messageHandlers?.chooseFolder;
-  if (chooser) return await chooser.postMessage(initial || "");
-  const result = await api("/api/mac/choose-folder", {
-    method: "POST",
-    body: { initial: initial || "" },
-    timeoutMs: 900000,
-  });
-  return result.path;
+  return window.AutoCutBrowserFolders.choose(initial || "");
 }
 
 async function openFolderPicker(target, mode = "folder") {
