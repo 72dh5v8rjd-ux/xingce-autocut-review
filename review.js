@@ -402,7 +402,8 @@
         } catch {return fail('无法继续读取该文件夹，请重新选择。');}
       }
       const key=exampleFolders.find(group=>folder(group)===body.path);
-      const items=key?samples(key):[];
+      if(!key) return fail('网页需要你通过「选择文件夹」授权本地目录。也可粘贴已授权的目录地址或示例目录地址。');
+      const items=samples(key);
       return json({folder:body.path,count:items.length,items,failed:[],incomplete:false});
     }
     if(path==='/api/cbridge/video-durations') return json({items:(body.paths||[]).flatMap(path=>{

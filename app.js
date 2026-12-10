@@ -478,7 +478,7 @@ function newWizard(solo = macLocal) {
     transition_duration: 0.8,
     transitions: Object.fromEntries(SOURCE_KEYS.slice(1).map((key,i)=>[SOURCE_KEYS[i]+key,{type:"none",duration:0.8}])),
     watermarkPreset: solo ? "compliance" : lastSaved ? "saved" : useDefaultWatermark ? "compliance" : "none",
-    watermarks: solo ? soloComplianceWatermarks() : lastSaved
+    watermarks: solo ? rememberedSoloWatermarks("compliance") ?? soloComplianceWatermarks() : lastSaved
       ? cloneWatermarkLayers(lastSaved.layers)
       : useDefaultWatermark ? cloneDefaultWatermarkLayers() : [],
     watermarkSchemeId: lastSaved?.id || "",
@@ -622,6 +622,7 @@ function saveSoloDraft(wizard = state.wizard) {
 
 function recordSoloDraftEdit() {
   if (!macSoloWizard() || !state.wizard) return;
+  rememberSoloWatermarks(state.wizard);
   soloDraftStorage.tracked = true;
   void saveSoloDraft().catch(() => {});
 }
@@ -642,6 +643,7 @@ async function startNewSoloDraft(button) {
   })) return;
   if (!macSoloWizard() || state.wizard !== current) return;
   if (hasDraft) {
+    rememberSoloWatermarks(current);
     soloDraftStorage.tracked = false;
     try {
       await writeSoloDraft(null);
@@ -2653,42 +2655,73 @@ function newWatermarkLayer(type, overrides = {}) {
   };
 }
 
+const SOLO_REMEMBERED_WATERMARKS = new Set(["custom", "compliance", "editor", "sticker"]);
+
+function rememberedSoloWatermarks(preset) {
+  try {
+    const layers = JSON.parse(localStorage.getItem("autocut.solo.watermarks." + preset) || "null");
+    if (!Array.isArray(layers)) return null;
+    return cloneWatermarkLayers(layers).map(layer => preset === "custom" ? layer : { ...layer, enabled: false });
+  } catch { return null; }
+}
+
+function rememberSoloWatermarks(wizard) {
+  const preset = wizard.watermarkPreset;
+  if (wizard.step !== 4 || !SOLO_REMEMBERED_WATERMARKS.has(preset)) return;
+  try {
+    const key = "autocut.solo.watermarks." + preset;
+    const layers = wizard.watermarks.map(({ id, enabled, ...layer }) =>
+      preset === "custom" ? { ...layer, enabled } : layer);
+    const value = JSON.stringify(layers);
+    if (localStorage.getItem(key) !== value) localStorage.setItem(key, value);
+  } catch {
+    // The active draft retains its current watermark layers.
+  }
+}
+
 function applyWatermarkPreset(key) {
+  const wizard = state.wizard;
+  const solo = macSoloWizard();
+  if (solo && wizard.watermarkPreset === key) return;
+  if (solo) rememberSoloWatermarks(wizard);
+  const remembered = solo && SOLO_REMEMBERED_WATERMARKS.has(key) ? rememberedSoloWatermarks(key) : null;
   const firstSticker = state.watermarkAssets.find((asset) => asset.asset_type !== "video");
   state.activeWatermarkLayer = null;
-  state.wizard.watermarkPreset = key;
-  state.wizard.watermarkSchemeId = "";
-  state.wizard.watermarkSchemeName = "";
-  if (key === "none") {
-    state.wizard.watermarks = [];
+  wizard.watermarkPreset = key;
+  wizard.watermarkSchemeId = "";
+  wizard.watermarkSchemeName = "";
+  if (remembered) {
+    wizard.watermarks = remembered;
+  } else if (key === "none") {
+    wizard.watermarks = [];
   } else if (key === "compliance") {
-    state.wizard.watermarks = macSoloWizard() ? soloComplianceWatermarks() : cloneDefaultWatermarkLayers();
+    wizard.watermarks = solo ? soloComplianceWatermarks() : cloneDefaultWatermarkLayers();
   } else if (key === "editor") {
-    state.wizard.watermarks = [
+    wizard.watermarks = [
       newWatermarkLayer("text", {
         role: "editor_initials",
         name: "剪辑师缩写",
-        text: macSoloWizard() ? soloInitials(state.wizard.editor_initials) : "LYX",
-        enabled: !macSoloWizard(),
+        text: solo ? soloInitials(wizard.editor_initials) : "LYX",
+        enabled: !solo,
         position: "bottom_right",
         font_size: 28,
         transparency: 20,
       }),
     ];
   } else if (key === "sticker") {
-    state.wizard.watermarks = [
+    wizard.watermarks = [
       newWatermarkLayer(firstSticker?.asset_type === "animated" ? "animated" : "image", {
         name: "动态贴纸",
         asset_id: firstSticker?.id || 0,
         file: firstSticker?.file_path || "",
-        enabled: !macSoloWizard(),
+        enabled: !solo,
         position: "top_left",
         size_pct: 14,
         transparency: 10,
       }),
     ];
   } else if (key === "custom") {
-    state.wizard.watermarks = [];
+    wizard.watermarks = [];
   }
 }
 
@@ -4052,13 +4085,15 @@ function sourceCard(key, path, scan, optional = false) {
         <button type="button" class="button source-quiet-action" data-action="rescan-wizard-source" data-segment="${segment}" ${!path || scanning ? "disabled" : ""}>扫描</button>
         <button type="button" class="button source-secondary-action" data-action="open-folder-history" data-segment="${segment}">历史记录</button>
       </div>
-      ${path ? `<div class="solo-folder-path-row">
+      <div class="solo-folder-path-row">
         <div class="solo-folder-path-display">
-          <span class="solo-folder-path" tabindex="0" aria-describedby="soloFolderPath-${segment}">${escapeHtml(path)}</span>
-          <span class="solo-folder-path-tooltip" role="tooltip" id="soloFolderPath-${segment}">${escapeHtml(path)}</span>
+          <input type="text" class="input solo-folder-path" data-solo-folder-input="${segment}"
+            aria-label="${escapeAttr(shellSourceTitle(segment))}文件夹地址" autocomplete="off" spellcheck="false"
+            value="${escapeAttr(path)}" placeholder="粘贴文件夹地址" ${path ? `title="${escapeAttr(path)}"` : ""}>
         </div>
-        <button type="button" class="button source-quiet-action" data-action="copy-solo-folder-path" data-segment="${segment}" aria-label="复制${escapeAttr(shellSourceTitle(segment))}路径">复制</button>
-      </div>` : ""}
+        <button type="button" class="button soft" data-action="open-solo-folder-path" data-segment="${segment}" aria-label="打开${escapeAttr(shellSourceTitle(segment))}文件夹地址">打开</button>
+        ${path ? `<button type="button" class="button source-quiet-action" data-action="copy-solo-folder-path" data-segment="${segment}" aria-label="复制${escapeAttr(shellSourceTitle(segment))}路径">复制</button>` : ""}
+      </div>
       ${scanning || scanError || scan ? `<div class="scan-result ${scanError && !scanning ? "has-error" : ""}" role="status">${scanning ? "正在读取素材…" : scanError ? escapeHtml(scanError) : `已读取 ${scan.count} 条${scan.count ? `，第一条为：${escapeHtml(scan.items[0]?.file_name || "")}` : ""}`}</div>` : ""}
       ${path ? `<div class="solo-source-actions">
         <button type="button" class="button source-secondary-action" data-action="open-source-material-picker" data-segment="${segment}" ${scanning ? "disabled" : ""}><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/></svg>选择视频</button>
@@ -4511,6 +4546,17 @@ async function wizardNext() {
     throw new Error("请填写有效的成片起始序号。");
   }
   if (wizardSourceStep(w)) {
+    if (solo) {
+      const inputs = [...document.querySelectorAll("[data-solo-folder-input]")].map(input => [input, input.value.trim()]);
+      for (const [input, value] of inputs) {
+        const current = w[`folder_${input.dataset.soloFolderInput}`] || "";
+        if (value && value !== current && !await openSoloFolderPath(input, value)) {
+          input.focus();
+          return false;
+        }
+      }
+      if (!stillHere()) return false;
+    }
     if (solo && w.starion_auto_ui.enabled) {
       const { parent, product, type } = starionAutoChoice(w.starion_auto_ui);
       if (!parent || !product) document.getElementById("soloProductCategory")?.focus();
@@ -7300,6 +7346,25 @@ async function loadFolder(path) {
     || `<div class="muted">${state.pickerMode === "folder" ? "没有子文件夹，可以直接选择当前文件夹。" : "当前文件夹没有支持的水印文件。"}</div>`;
 }
 
+async function openSoloFolderPath(input, value = input.value) {
+  const segment = input.dataset.soloFolderInput;
+  const wizard = state.wizard;
+  const target = `folder_${segment}`;
+  let path = value.trim().replace(/^(["'])(.*)\1$/, "$2");
+  if (path.startsWith("file://")) {
+    try {
+      const url = new URL(path);
+      if (url.host && url.host !== "localhost") throw new Error();
+      path = decodeURIComponent(url.pathname);
+    } catch { throw new Error("请粘贴有效的本地文件夹地址。"); }
+  }
+  if (!path || /[\u0000-\u001f]/.test(path)) throw new Error("请粘贴有效的文件夹地址。");
+  input.value = path;
+  if (path === wizard[target] && wizard[`scan${segment.toUpperCase()}`]) return true;
+  await applyFolderSelection(target, path);
+  return wizard === state.wizard && wizard[target] === path && Boolean(wizard[`scan${segment.toUpperCase()}`]);
+}
+
 async function applyFolderSelection(folderTarget, selected) {
   if (folderTarget && typeof folderTarget === "object" && folderTarget.batchField) {
     const target = folderTarget.index === undefined ? state.batchEditor : state.batchEditor.editors[Number(folderTarget.index)];
@@ -7321,7 +7386,8 @@ async function applyFolderSelection(folderTarget, selected) {
     await renderSettings();
     return;
   }
-  state.wizard[folderTarget] = selected;
+  const wizard = state.wizard;
+  wizard[folderTarget] = selected;
   const materialFolder = SOURCE_KEYS.map(key => `folder_${key}`).includes(folderTarget);
   const segment = materialFolder ? folderTarget.slice(-1) : "";
   if (materialFolder) {
@@ -7341,10 +7407,12 @@ async function applyFolderSelection(folderTarget, selected) {
     try {
       await scanSingleWizardSource(segment, false);
     } catch (error) {
-      state.wizard.materialScanErrors[segment] = error.message || "文件夹读取失败";
+      if (state.wizard === wizard && wizard[folderTarget] === selected) {
+        wizard.materialScanErrors[segment] = error.message || "文件夹读取失败";
+      }
     }
   }
-  renderWizard();
+  if (state.wizard === wizard && state.view === "new") renderWizard();
 }
 
 function closeFolderPicker() {
@@ -7786,6 +7854,11 @@ document.addEventListener("keydown", async (event) => {
       return;
     }
   }
+  if (event.key === "Enter" && !event.isComposing && event.target?.matches("[data-solo-folder-input]")) {
+    event.preventDefault();
+    event.target.closest(".solo-folder-path-row")?.querySelector('[data-action="open-solo-folder-path"]')?.click();
+    return;
+  }
   if (event.key === "Enter" && event.target?.id === "bgmLibrarySearch") {
     event.preventDefault();
     state.bgmLibrary.query = event.target.value.trim();
@@ -8191,6 +8264,8 @@ document.addEventListener("click", async (event) => {
     } else if (action === "set-preview-view") {
       state.wizard.preview_view = button.dataset.previewView;
       renderWizard();
+    } else if (action === "open-solo-folder-path") {
+      await openSoloFolderPath(button.closest(".solo-folder-path-row").querySelector("[data-solo-folder-input]"));
     } else if (action === "copy-solo-folder-path") {
       const path = state.wizard[`folder_${button.dataset.segment}`];
       if (path) {
@@ -8330,6 +8405,7 @@ document.addEventListener("click", async (event) => {
       if (hasFixedSoloWatermarkLayers()) return;
       const removedIndex = Number(button.dataset.layerIndex);
       state.wizard.watermarks.splice(removedIndex, 1);
+      if (macSoloWizard()) rememberSoloWatermarks(state.wizard);
       if (state.activeWatermarkLayer === removedIndex) state.activeWatermarkLayer = null;
       else if (Number(state.activeWatermarkLayer) > removedIndex) state.activeWatermarkLayer -= 1;
       state.wizard.watermarkPreset = state.wizard.watermarks.length ? "custom" : "none";
