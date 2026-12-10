@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="zh-CN" data-mac-local>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>星策 AutoCut · 研发评审</title>
+  <link rel="icon" href="./autocut-mark.png" type="image/png" sizes="128x128">
+  <script>
+    (() => {
+      let theme = "light";
+      try { if (localStorage.getItem("autocut.xingce.theme") === "dark") theme = "dark"; } catch {}
+      document.documentElement.dataset.theme = theme;
+    })();
+  </script>
+  <link rel="stylesheet" href="./starion.css?v=20261208-xingce-a2">
+  <link rel="stylesheet" href="./push-page.css?v=20261208-account">
+  <link rel="stylesheet" href="./app.css?v=20261210-status-colors">
+  <meta name="robots" content="noindex, nofollow">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <img class="brand-mark" src="./autocut-mark.png" alt="" width="38" height="38">
+        <div>
+          <strong class="brand-title">
+            <svg class="brand-wordmark" viewBox="0 0 41 20" width="41" height="20" role="img" aria-label="星策">
+              <path fill="currentColor" d="M35.9377 2.01071C36.5937 2.01071 36.9217 2.3387 36.9217 2.99468V3.89308C36.9217 4.54906 36.5937 4.87705 35.9377 4.87705H35.3816C34.7256 4.87705 34.3976 4.54906 34.3976 3.89308V2.99468C34.3976 2.3387 34.7256 2.01071 35.3816 2.01071H35.9377ZM26.5687 2.01071C27.2247 2.01071 27.5527 2.3387 27.5527 2.99468V3.89308C27.5527 4.54906 27.2247 4.87705 26.5687 4.87705H26.0126C25.3566 4.87705 25.0286 4.54906 25.0286 3.89308V2.99468C25.0286 2.3387 25.3566 2.01071 26.0126 2.01071H26.5687ZM32.9003 0C33.5705 0 33.9056 0.228166 33.9056 0.684497V0.855622H39.2533C39.8522 0.855622 40.1517 1.15509 40.1517 1.75403V2.2674C40.1517 2.86634 39.8522 3.1658 39.2533 3.1658H33.1142C31.9306 3.1658 31.3388 2.574 31.3388 1.39039V0.684497C31.3388 0.228166 31.6739 0 32.3441 0H32.9003ZM23.4029 0C24.0731 0 24.4083 0.228166 24.4083 0.684497V0.855622H29.6703C30.2693 0.855622 30.5687 1.15509 30.5687 1.75403V2.2674C30.5687 2.86634 30.2693 3.1658 29.6703 3.1658H23.6168C22.4332 3.1658 21.8414 2.574 21.8414 1.39039V0.684497C21.8414 0.228166 22.1765 0 22.8468 0H23.4029ZM27.3602 14.2461C27.8735 13.8753 28.3227 13.9467 28.7078 14.46L29.0072 14.8878C29.3923 15.4012 29.3281 15.8433 28.8147 16.2141C26.8183 17.6116 24.7862 18.7381 22.7184 19.5938C22.148 19.8362 21.7487 19.6579 21.5206 19.059L21.3066 18.5456C21.0927 17.9752 21.2781 17.5617 21.8628 17.305C22.9181 16.8629 23.9377 16.3709 24.9216 15.829C25.9056 15.2729 26.7184 14.7452 27.3602 14.2461ZM39.3816 5.41181C39.9948 5.41181 40.3014 5.71841 40.3014 6.33161V6.84498C40.3014 7.45818 39.9948 7.76478 39.3816 7.76478H22.5687C21.9555 7.76478 21.6489 7.45818 21.6489 6.84498V6.33161C21.6489 5.71841 21.9555 5.41181 22.5687 5.41181H39.3816ZM31.2532 4.21394C31.9235 4.21394 32.2586 4.54906 32.2586 5.2193V18.7809C32.2586 19.4512 31.9235 19.7863 31.2532 19.7863H30.6971C30.0268 19.7863 29.6917 19.4512 29.6917 18.7809V5.2193C29.6917 4.54906 30.0268 4.21394 30.6971 4.21394H31.2532ZM37.4992 9.21933C38.0839 9.21933 38.526 9.36907 38.8255 9.66854C39.1249 9.968 39.2747 10.4101 39.2747 10.9948V13.3049C39.2747 13.8896 39.1249 14.3317 38.8255 14.6311C38.526 14.9306 38.0839 15.0804 37.4992 15.0804H36.4939C35.895 15.0804 35.5955 14.7738 35.5955 14.1606V13.6472C35.5955 13.034 35.895 12.7274 36.4939 12.7274H36.7078V11.5723H25.2425V14.2033C25.2425 14.8736 24.9074 15.2087 24.2371 15.2087H23.681C23.0108 15.2087 22.6756 14.8736 22.6756 14.2033V10.9948C22.6756 10.4101 22.8254 9.968 23.1248 9.66854C23.4243 9.36907 23.8664 9.21933 24.451 9.21933H37.4992ZM34.5901 14.2461C36.3727 15.501 38.2051 16.5206 40.0875 17.305C40.6722 17.5617 40.8576 17.9752 40.6436 18.5456L40.4297 19.059C40.2016 19.6579 39.8023 19.8362 39.2319 19.5938C38.0768 19.1089 36.9502 18.5599 35.8522 17.9467C34.7684 17.3335 33.8629 16.7559 33.1356 16.2141C32.6222 15.8433 32.558 15.4012 32.9431 14.8878L33.2425 14.46C33.6276 13.9467 34.0768 13.8753 34.5901 14.2461Z"/>
+              <path fill="currentColor" d="M1.41177 2.05304C1.41177 0.912212 1.98219 0.341797 3.12301 0.341797H16.0429C17.1837 0.341797 17.7541 0.912212 17.7541 2.05304V7.10122C17.7541 8.24205 17.1837 8.81246 16.0429 8.81246H3.12301C1.98219 8.81246 1.41177 8.24205 1.41177 7.10122V2.05304ZM15.1872 2.52364H3.97863V6.63063H15.1872V2.52364ZM15.6792 3.55038C16.2069 3.55038 16.4707 3.8142 16.4707 4.34183V4.81243C16.4707 5.34006 16.2069 5.60388 15.6792 5.60388H3.48665C2.95902 5.60388 2.6952 5.34006 2.6952 4.81243V4.34183C2.6952 3.8142 2.95902 3.55038 3.48665 3.55038H15.6792ZM18.3103 17.1548C18.8807 17.1548 19.1659 17.44 19.1659 18.0104V18.5452C19.1659 19.1156 18.8807 19.4008 18.3103 19.4008H0.87701C0.292337 19.4008 0 19.1085 0 18.5238V18.0318C0 17.4471 0.292337 17.1548 0.87701 17.1548H18.3103ZM17.3049 13.7751C17.8611 13.7751 18.1391 14.0532 18.1391 14.6093V15.0799C18.1391 15.6361 17.8611 15.9141 17.3049 15.9141H1.86097C1.30482 15.9141 1.02674 15.6361 1.02674 15.0799V14.6093C1.02674 14.0532 1.30482 13.7751 1.86097 13.7751H17.3049ZM10.0749 9.09054C10.7452 9.09054 11.0803 9.42566 11.0803 10.0959V17.2831C11.0803 17.9534 10.7452 18.2885 10.0749 18.2885H9.47599C8.80575 18.2885 8.47063 17.9534 8.47063 17.2831V10.0959C8.47063 9.42566 8.80575 9.09054 9.47599 9.09054H10.0749ZM2.52408 9.49696C3.19431 9.49696 3.52943 9.71087 3.52943 10.1387V10.2884H17.7327C18.3031 10.2884 18.5883 10.5736 18.5883 11.144V11.6574C18.5883 12.2278 18.3031 12.513 17.7327 12.513H2.6952C2.12479 12.513 1.68985 12.3704 1.39038 12.0852C1.10518 11.7858 0.962572 11.3508 0.962572 10.7804V10.1387C0.962572 9.71087 1.29769 9.49696 1.96793 9.49696H2.52408Z"/>
+            </svg>
+            <span class="brand-latin">AutoCut</span>
+          </strong>
+          <span>自动化剪辑</span>
+        </div>
+      </div>
+      <nav class="nav-list" id="navList" aria-label="工作台导航">
+        <button type="button" class="nav-item" aria-label="单人剪辑" title="单人剪辑" data-view="new"><svg class="ui-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.75"/><circle cx="6" cy="18" r="2.75"/><path d="m8 8 13 13M8 16 21 3"/></svg><span class="nav-label">单人剪辑</span></button>
+        <button type="button" class="nav-item" aria-label="任务队列" title="任务队列" data-view="queue"><svg class="ui-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h2m-2 6h2m-2 6h2M10 6h10m-10 6h10m-10 6h10"/></svg><span class="nav-label">任务队列</span></button>
+        <button type="button" class="nav-item" aria-label="星策推送" title="星策推送" data-view="push"><svg class="ui-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg><span class="nav-label">星策推送</span></button>
+      </nav>
+    </aside>
+
+    <section class="workspace">
+      <header class="topbar">
+        <div class="topbar-heading">
+          <div class="topbar-heading-text">
+            <h1 id="pageTitle">剪辑计划</h1>
+            <p id="pageSubtitle">持续记录每一种素材组合</p>
+          </div>
+          <button type="button" class="button primary mac-solo-new" id="soloNewButton" data-action="new-solo-draft" hidden>
+            <svg class="ui-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            新建剪辑
+          </button>
+        </div>
+        <div class="top-actions">
+          <span class="local-pill">研发评审 · 示例数据</span>
+          <div class="theme-toggle" id="themeToggle" role="radiogroup" aria-label="界面模式">
+            <label title="白天">
+              <input type="radio" name="theme-mode" value="light" aria-label="白天">
+              <span aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></span>
+            </label>
+            <label title="黑夜">
+              <input type="radio" name="theme-mode" value="dark" aria-label="黑夜">
+              <span aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14A8.5 8.5 0 0 1 10 3.5 8.5 8.5 0 1 0 20.5 14Z"/></svg></span>
+            </label>
+          </div>
+          <details class="account-menu" id="workbenchAccount">
+            <summary class="account-trigger" id="workbenchAccountTrigger" aria-label="评审访客，个人菜单">
+              <span class="account-avatar" aria-hidden="true">AC</span>
+              <strong class="account-trigger-name">评审访客</strong>
+              <svg class="ui-icon account-chevron" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </summary>
+            <div class="account-panel">
+              <div class="account-profile">
+                <span class="account-avatar" aria-hidden="true">AC</span>
+                <div><strong>评审访客</strong><span>个人空间</span></div>
+              </div>
+              <a class="account-action" href="https://starion.xmzoda.com/micro/creative-resource/films" target="_blank" rel="noopener noreferrer">
+                <svg class="ui-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 5h6v6M19 5l-9 9M19 13v6H5V5h6"/></svg>
+                前往网页版
+              </a>
+              <a class="account-action" href="https://starion.xmzoda.com/micro/admin/user" target="_blank" rel="noopener noreferrer">
+                <svg class="ui-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="6" rx="2"/><rect x="4" y="13" width="16" height="6" rx="2"/><path d="M8 8h.01M8 16h.01M12 8h4m-4 8h4"/></svg>
+                管理后台
+              </a>
+              <button type="button" class="account-action account-exit" id="workbenchSignOut">
+                <svg class="ui-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3m10-8h6v16h-6"/></svg>
+                退出
+              </button>
+            </div>
+          </details>
+        </div>
+      </header>
+      <div class="review-notice" role="note">研发评审版 · 使用示例素材。创建、生成和推送操作均为演示。</div>
+      <div id="resourceRecovery" class="resource-recovery" role="status" aria-live="polite" hidden></div>
+      <main id="mainContent" class="main-content">
+        <div class="loading-card">正在加载 AutoCut…</div>
+      </main>
+    </section>
+  </div>
+
+  <main class="workbench-exit-screen" id="workbenchExitScreen" hidden>
+    <section class="card">
+      <img src="./autocut-mark.png" alt="" width="44" height="44">
+      <h1>已退出工作台</h1>
+      <button type="button" class="button primary" id="workbenchResume">进入工作台</button>
+    </section>
+  </main>
+
+  <div class="modal-backdrop hidden" id="folderModal">
+    <div class="modal folder-modal" role="dialog" aria-modal="true" aria-labelledby="pickerTitle" aria-describedby="pickerSubtitle">
+      <div class="modal-header">
+        <div>
+          <h2 id="pickerTitle">选择主机素材文件夹</h2>
+          <p id="pickerSubtitle">只读取所选文件夹当前一层的视频</p>
+        </div>
+        <button type="button" class="icon-button" data-action="close-folder" aria-label="关闭">×</button>
+      </div>
+      <div class="folder-path" id="folderCurrent">请选择磁盘</div>
+      <div class="folder-grid" id="folderGrid"></div>
+      <div class="modal-footer">
+        <button class="button ghost" data-action="folder-up">返回上一级</button>
+        <div class="spacer"></div>
+        <button class="button ghost" data-action="close-folder">取消</button>
+        <button class="button primary" id="chooseCurrentFolder" data-action="choose-folder">选择当前文件夹</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-stack" id="toastStack"></div>
+  <script>
+    (() => {
+      const root = document.documentElement;
+      const toggle = document.getElementById("themeToggle");
+      const themeColor = document.querySelector('meta[name="theme-color"]');
+      const update = () => {
+        const dark = root.dataset.theme === "dark";
+        toggle.querySelector(dark ? '[value="dark"]' : '[value="light"]').checked = true;
+        themeColor.content = dark ? "#0f1115" : "#ffffff";
+      };
+      toggle.addEventListener("change", event => {
+        root.dataset.theme = event.target.value;
+        try { localStorage.setItem("autocut.xingce.theme", root.dataset.theme); } catch {}
+        update();
+      });
+      update();
+    })();
+  </script>
+  <script src="./workflow.js?v=20261102-v0810-draft-retention"></script>
+  <script src="./starion.js?v=095"></script>
+  <script src="./push-page.js?v=20261208-workspace-tabs"></script>
+  <script src="./preview-export.js?v=098"></script>
+  <script src="./review.js"></script>
+  <script src="./app.js?v=20261210-status-colors"></script>
+</body>
+</html>
