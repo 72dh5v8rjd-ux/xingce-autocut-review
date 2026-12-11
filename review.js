@@ -232,7 +232,11 @@
   const fail = (error,status=400) => json({error},status);
   const basicPlans = () => [...planRecords.values()].map(({plan})=>plan).reverse();
 
-  function makePlan({name,source_groups,combination_overrides,theoretical_count,created_at=date,first_batch_count,output_dir=output,starion_requested=classify,start_sequence=nextSequence}) {
+  const reviewPublisher = { publisher: { id: "tl", name: "汤莉" }, is_mine: true };
+  const reviewTeam = { id: "demo-a", name: "演示团队 A" };
+  const demoPublisher = { ...reviewPublisher, team: reviewTeam };
+
+  function makePlan({name,source_groups,combination_overrides,theoretical_count,created_at=date,first_batch_count,output_dir=output,starion_requested=classify,start_sequence=nextSequence,ownership=demoPublisher}) {
     const id = nextPlan++;
     const material = source_groups.map(group=>{
       const library=exampleFolders.find(key=>folder(key)===group.folder);
@@ -246,7 +250,7 @@
         label:parts.map(item=>item.label).join(' + '),plan_sequence:index+1,included_in_target:1,generation_status:'pending',
         export_sequence:null,segments };
     });
-    const plan={id,name,mode:'abcd-direct',created_at,first_batch_count,output_dir,output_format:'mp4',resolution:'1080x1920',
+    const plan={...ownership,id,name,mode:'abcd-direct',created_at,first_batch_count,output_dir,output_format:'mp4',resolution:'1080x1920',
       stats:{theoretical:theoretical_count ?? combinations.length,target:combinations.length}};
     planRecords.set(id,{plan,source_groups,combinations,classification:starion_requested,startSequence:start_sequence});
     return id;
@@ -260,7 +264,8 @@
     const order=[...batches.values()].filter(b=>b.plan_id===planId).length+1;
     const selected=available.slice(0,count);
     for(const item of selected) item.export_sequence=record.startSequence++;
-    const batch={id,plan_id:planId,plan_name:record.plan.name,batch_no:order,requested_count:count,created_at,mode,generated,items:selected};
+    const { publisher, team, is_mine } = record.plan;
+    const batch={publisher,team,is_mine,id,plan_id:planId,plan_name:record.plan.name,batch_no:order,requested_count:count,created_at,mode,generated,items:selected};
     batches.set(id,batch);
     return batch;
   }
@@ -294,7 +299,8 @@
         poster_url:playable?media[0].poster:'',
         preview_url:playable?previewUrl(media):''};
     });
-    return {id,source_plan_id:source,name:model.name,created_at,source_generated_count:size,source_classification:record.classification,
+    const { publisher, team, is_mine } = record.plan;
+    return {publisher,team,is_mine,id,source_plan_id:source,name:model.name,created_at,source_generated_count:size,source_classification:record.classification,
       paused:mode==='paused',source_push_stats:{total:size,done,failed,active:mode==='active'?size-done:0},files,source_issues:{items:[]}};
   }
 
@@ -304,9 +310,11 @@
     ['待处理示例','pending',8,0],
     ['进行中示例','active',16,4],
     ['已生成示例','done',12,12],
-  ].forEach(([name,mode,total,generated],index)=>{
+    ['成员 A · 进行中示例','active',6,2,{ publisher: { id: 'member-a', name: '演示成员 A' }, team: reviewTeam, is_mine: false }],
+    ['成员 B · 已生成示例','done',5,5,{ publisher: { id: 'member-b', name: '演示成员 B' }, team: { id: 'demo-b', name: '演示团队 B' }, is_mine: false }],
+  ].forEach(([name,mode,total,generated,ownership],index)=>{
     const planId=makePlan({name,source_groups:groups.slice(0,2).map(sourceGroup),combination_overrides:allPairs(),
-      first_batch_count:total,start_sequence:1+index*20});
+      first_batch_count:total,start_sequence:1+index*20,ownership});
     enqueue(planId,total,mode,generated,date);
     if(mode!=='pending') pushes.set('review-'+planId,{id:'review-'+planId,source:planId,mode,size:total,created_at:date,name});
   });
@@ -334,6 +342,8 @@
       if((options.method||'GET')!=='GET') return fail('真实记录为只读。请打开模拟数据体验操作。',405);
       const entry=window.AutoCutReviewSnapshot[path];
       if(entry===undefined) return fail('找不到这条真实记录。',404);
+      if (path === '/api/batches' || path === '/api/plans') return json(entry.map(record => ({...reviewPublisher,...record})));
+      if (path === '/api/starion/push/plans') return json({...entry,plans:entry.plans.map(record => ({...reviewPublisher,...record}))});
       if(path.startsWith('/api/starion/push/plans/')&&entry.plan?.files?.length&&actualExports.size) {
         const files=entry.plan.files.map(item=>{
           const file=actualExports.get(item.name.match(/\b\d{4}\b/)?.[0]);

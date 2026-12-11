@@ -5819,7 +5819,7 @@ function renderMacPushRow(plan) {
 }
 
 function renderMacPushList() {
-  const plans = macPushView.plans.filter(plan => macMatchesDateRange("push", plan.created_at ?? plan.createdAt))
+  const plans = macPushView.plans.filter(plan => macMatchesOwner("push", plan) && macMatchesDateRange("push", plan.created_at ?? plan.createdAt))
     .map(plan => ({ plan, status: macPushStatus(plan) }));
   const query = macPushView.query.normalize("NFKC").trim().toLowerCase();
   const matches = plans.filter(({ plan }) => !query || plan.name.normalize("NFKC").toLowerCase().includes(query));
@@ -5841,7 +5841,7 @@ function renderMacPushList() {
       `<button type="button" class="mac-list-panel mac-push-stat" aria-pressed="${macPushView.filter === key}" data-action="mac-push-filter" data-filter="${key}">
         ${summaryIcons[key]}<span class="mac-push-stat-label">${label}</span><strong>${totals[key]}</strong>
       </button>`).join("")}</div>
-    <div class="mac-queue-overview">${macPlanListSearch("push", "macPushSearch", macPushView.query)}${macDemoToggle("push")}</div>
+    <div class="mac-queue-overview">${macPlanListSearch("push", "macPushSearch", macPushView.query)}${renderMacOwnerFilter("push", macPushView.plans)}${macDemoToggle("push")}</div>
     <section class="mac-list-panel" aria-label="星策推送列表">
       <div class="mac-queue-table-controls">
         ${macPlanFilters(MAC_PUSH_FILTERS.map(([key,label]) => [key,label,matchingCounts[key]]), macPushView.filter, "mac-push-filter", "filter", "推送状态")}
@@ -6765,7 +6765,7 @@ async function readMacQueue() {
   const batchedPlans = new Set(batches.map(b => String(b.plan_id)));
   for (const plan of Array.isArray(allPlans) ? allPlans : []) {
     if (plan.id == null || batchedPlans.has(String(plan.id)) || plans.has(String(plan.id))) continue;
-    tasks.push({kind:'batch',task:{plan_id:plan.id,requested_count:0,created_at:plan.created_at},name:plan.name || '单人剪辑计划',sources:['manual'],category:'pending',label:'待生成',overdue:false});
+    tasks.push({kind:'batch',task:{plan_id:plan.id,requested_count:0,created_at:plan.created_at,publisher:plan.publisher,team:plan.team,is_mine:plan.is_mine},name:plan.name || '单人剪辑计划',sources:['manual'],category:'pending',label:'待生成',overdue:false});
   }
   tasks.sort((a,b) => Number(b.overdue)-Number(a.overdue));
   return {automation,batches,tasks};
@@ -6886,7 +6886,8 @@ async function renderMacQueue(background = false, useSnapshot = false) {
   const { data, directStatus } = macQueueSnapshot;
   const paused = Boolean(directStatus?.paused);
   const query = macQueueQuery.normalize("NFKC").trim().toLowerCase();
-  const tasks = data.tasks.filter(row => macMatchesDateRange("queue", row.task.created_at ?? row.task.createdAt) &&
+  const tasks = data.tasks.filter(row => macMatchesOwner("queue", row.task) &&
+    macMatchesDateRange("queue", row.task.created_at ?? row.task.createdAt) &&
     row.name.normalize("NFKC").toLowerCase().includes(query)).map(row => {
     if (row.kind === "batch") return { ...row, ...macBatchStatus(row.task, paused) };
     const category = row.task.downloadStatus === "failed" || ["render_failed", "render_interrupted"].includes(row.task.status) ? "failed" : row.category;
@@ -6898,6 +6899,7 @@ async function renderMacQueue(background = false, useSnapshot = false) {
   main(`<div class="mac-workspace mac-queue-screen">
     <div class="mac-queue-overview">
       ${macPlanListSearch("queue", "macQueueSearch", macQueueQuery)}
+      ${renderMacOwnerFilter("queue", data.tasks.map(row => row.task))}
       <div class="mac-mgmt-actions">
         ${macDemoToggle("queue")}
         <button class="button primary" id="macCreateTask" ${macDemoSessions.queue ? 'disabled title="模拟数据下可在计划详情体验继续生成。"' : ""}>＋ 新建任务</button>
@@ -7877,6 +7879,7 @@ document.addEventListener("change", async (event) => {
       return;
     }
     macDemoSessions[demoSection] = element.checked ? crypto.randomUUID() : null;
+    resetMacOwnerFilter(demoSection);
     main('<div class="loading-card">正在读取记录…</div>');
     if (demoSection === "queue") {
       macQueueSnapshot = null;

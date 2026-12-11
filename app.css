@@ -3505,3 +3505,72 @@ html:has(#overlengthPickerModal) .toast-stack:not(:has(.toast.error)) { z-index:
   }
   .mac-date-month.is-secondary { display: none; }
 }
+
+.mac-queue-overview > .mac-owner-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-sm) var(--sp-lg);
+}
+.mac-owner-picker {
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid var(--field-line);
+  border-radius: var(--r-md);
+  background: var(--surface-1);
+}
+.mac-owner-picker :is(.select, .mac-owner-trigger) {
+  min-height: calc(var(--h-lg) - 2px);
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-regular);
+}
+.mac-owner-picker:focus-within { border-color: var(--line-blue); }
+.mac-owner-picker .select {
+  width: 94px;
+  padding-inline: var(--sp-md) var(--sp-xl);
+  border-inline-end: 1px solid var(--line);
+  border-start-start-radius: var(--r-md);
+  border-end-start-radius: var(--r-md);
+}
+.mac-owner-picker .mac-owner-trigger {
+  display: inline-flex;
+  justify-content: space-between;
+  gap: var(--sp-lg);
+  min-width: 126px;
+  padding-inline: var(--sp-lg);
+  border-start-end-radius: var(--r-md);
+  border-end-end-radius: var(--r-md);
+  color: var(--ink-2);
+}
+.mac-owner-trigger[aria-expanded="true"] { color: var(--accent); }
+.mac-owner-mine {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-sm);
+  min-height: var(--h-lg);
+  color: var(--ink);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.mac-owner-mine input { width: 16px; height: 16px; margin: 0; }
+#macOwnerPopover {
+  position: fixed;
+  inset: auto;
+  width: min(252px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  box-sizing: border-box;
+  margin: 0;
+  padding: var(--sp-md);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-md);
+  overflow: auto;
+  background: var(--surface-1);
+  color: var(--ink);
+  box-shadow: var(--shadow-pop);
+}
+#macOwnerPopover .input { width: 100%; }
+.mac-owner-options { margin-top: var(--sp-xs); max-height: 240px; overflow: auto; }
+.mac-owner-empty { margin: 0; padding: var(--sp-md); color: var(--ink-2); font-size: var(--fs-sm); }
