@@ -3214,11 +3214,20 @@ html:has(#overlengthPickerModal) .toast-stack:not(:has(.toast.error)) { z-index:
 
 .mac-timing-hint .solo-catalog-menu:not([data-positioned]) { visibility: hidden; }
 
-.mac-queue-overview > .mac-queue-search {
+.mac-queue-overview > .mac-list-search-controls {
+  display: flex;
+  align-items: center;
+  flex: 1 1 470px;
+  flex-wrap: wrap;
+  gap: var(--sp-md);
+  max-width: 510px;
+}
+.mac-list-search-controls .mac-queue-search {
   position: relative;
-  flex: 1 1 170px;
-  width: 100%;
-  max-width: 320px;
+  display: flex;
+  align-items: center;
+  flex: 1 1 145px;
+  min-width: 0;
 }
 .mac-queue-search svg {
   position: absolute;
@@ -3226,10 +3235,14 @@ html:has(#overlengthPickerModal) .toast-stack:not(:has(.toast.error)) { z-index:
   color: var(--ink-2);
   pointer-events: none;
 }
-.mac-queue-search .input { width: 100%; min-height: var(--h-md); padding-inline-start: 34px; }
-@media (max-width: 440px) {
-  .mac-queue-overview > .mac-queue-search { max-width: none; flex-basis: 100%; }
+.mac-list-search-controls :is(.mac-queue-search .input, .mac-date-trigger) {
+  box-sizing: border-box;
+  min-height: var(--h-lg);
+  border: 1px solid var(--field-line);
+  border-radius: var(--r-md);
+  font-size: var(--fs-sm);
 }
+.mac-queue-search .input { width: 100%; padding-inline-start: 34px; }
 .mac-plan-overview .mac-plan-timings > div:nth-child(n) { border-block-start: 0; }
 .mac-plan-overview .mac-plan-timings > div + div:nth-child(n) { border-inline-start: 1px solid var(--line); }
 
@@ -3372,16 +3385,22 @@ html:has(#overlengthPickerModal) .toast-stack:not(:has(.toast.error)) { z-index:
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-md);
-  min-height: var(--h-md);
+  flex: 0 1 218px;
+  max-width: 100%;
+  font-weight: var(--fw-regular);
   padding-inline: var(--sp-lg);
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .mac-date-trigger svg { flex: none; order: 1; }
-.mac-date-trigger:is(.is-filtered, [aria-expanded="true"]) {
+.mac-list-search-controls .mac-date-trigger:is(.is-filtered, [aria-expanded="true"]) {
   border-color: var(--line-blue);
   color: var(--accent);
   background: var(--accent-soft);
+}
+@media (max-width: 440px) {
+  .mac-list-search-controls .mac-date-trigger { flex: 1 1 218px; }
 }
 #macDatePopover {
   position: fixed;
