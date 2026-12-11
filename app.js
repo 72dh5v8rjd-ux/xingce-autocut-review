@@ -5811,6 +5811,7 @@ function renderMacPushRow(plan) {
     <div class="mac-push-type" role="cell">${escapeHtml(plan.source_classification?.video_type || "—")}</div>
     <div class="mac-push-count" role="cell">${macPushCounts(plan).total} 条</div>
     <div class="mac-record-progress" role="cell">${renderMacPushProgress(plan, status)}</div>
+    ${macRecordPublisherAndDate(plan)}
     <div class="mac-record-actions" role="cell">
       ${status === "active" || status === "paused" ? `<button type="button" class="button ghost" data-action="mac-push-control" data-id="${id}" data-operation="${status === "active" ? "pause" : "resume"}" ${snapshotDisabled()}>${status === "active" ? "暂停" : "继续推送"}</button>` : ""}
       <button type="button" class="button primary mac-row-details" data-action="mac-push-detail" data-id="${id}">查看详情</button>
@@ -5847,7 +5848,7 @@ function renderMacPushList() {
         ${macPlanFilters(MAC_PUSH_FILTERS.map(([key,label]) => [key,label,matchingCounts[key]]), macPushView.filter, "mac-push-filter", "filter", "推送状态")}
       </div>
       <div class="mac-records" role="table" aria-label="推送计划">
-        <div class="mac-record-head mac-push-row" role="row">${["计划名称","状态","产品名称","视频类型","视频数量","上传进度","操作"].map(label => `<span role="columnheader">${label}</span>`).join("")}</div>
+        <div class="mac-record-head mac-push-row" role="row">${["计划名称","状态","产品名称","视频类型","视频数量","上传进度","发布者","创建时间","操作"].map(label => `<span role="columnheader">${label}</span>`).join("")}</div>
         ${visible.map(({ plan }) => renderMacPushRow(plan)).join("") || '<p class="mac-list-empty">当前筛选下没有推送计划</p>'}
       </div>
     </section>
@@ -5941,6 +5942,13 @@ function macPlanDate(value) {
     hour: "2-digit", minute: "2-digit", hourCycle: "h23",
   }).formatToParts(date).map(part => [part.type, part.value]));
   return `${values.year}/${values.month}/${values.day} ${values.hour}:${values.minute}`;
+}
+
+function macRecordPublisherAndDate(record) {
+  const publisher = escapeHtml(record.publisher?.name || "—");
+  const date = macPlanDate(record.created_at ?? record.createdAt);
+  return `<div class="mac-record-publisher" role="cell" aria-label="发布者 ${escapeAttr(record.publisher?.name || "—")}" data-label="发布者">${publisher}</div>
+    <div class="mac-record-date" role="cell" aria-label="创建时间 ${date}" data-label="创建时间">${date}</div>`;
 }
 
 function macPlanBadge(label, tone = "") {
@@ -6845,17 +6853,17 @@ function macBatchDetailAttributes(task) {
 
 function renderMacQueueRecords(rows) {
   return `<div class="mac-records mac-queue-records" role="table" aria-label="任务列表">
-    <div class="mac-record-head mac-queue-record" role="row"><span role="columnheader">计划名称</span><span role="columnheader">状态</span><span role="columnheader">生成进度</span><span role="columnheader">创建时间</span><span role="columnheader">操作</span></div>
+    <div class="mac-record-head mac-queue-record" role="row"><span role="columnheader">计划名称</span><span role="columnheader">状态</span><span role="columnheader">生成进度</span><span role="columnheader">发布者</span><span role="columnheader">创建时间</span><span role="columnheader">操作</span></div>
     ${rows.map(row => {
       const id = row.kind === "batch" ? row.task.id ?? `plan${row.task.plan_id}` : row.task.id;
       return `<div class="mac-queue-record" role="row" id="queue-${row.kind}-${escapeAttr(id)}">
         <div class="mac-record-name" role="cell">${row.kind === "batch" && row.task.plan_id != null
           ? `<button type="button" class="mac-plan-name-link" ${macBatchDetailAttributes(row.task)} title="${escapeAttr(row.name)}">${escapeHtml(row.name)}</button>`
           : `<strong title="${escapeAttr(row.name)}">${escapeHtml(row.name)}</strong>`}
-          <p>${row.task.batch_no ? `第 ${row.task.batch_no} 批` : ""}<span class="mac-record-date-compact">${row.task.batch_no ? " · " : ""}${macPlanDate(row.task.created_at ?? row.task.createdAt)}</span></p></div>
+          ${row.task.batch_no ? `<p>第 ${row.task.batch_no} 批</p>` : ""}</div>
         <div class="mac-record-state" role="cell">${macPlanBadge(row.label, row.category)}</div>
         <div class="mac-record-progress" role="cell">${renderMacQueueProgress(row)}</div>
-        <div class="mac-record-date" role="cell">${macPlanDate(row.task.created_at ?? row.task.createdAt)}</div>
+        ${macRecordPublisherAndDate(row.task)}
         <div class="mac-record-actions" role="cell">${renderMacQueueAction(row)}</div>
       </div>`;
     }).join("") || '<p class="mac-list-empty">当前筛选下没有任务</p>'}
