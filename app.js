@@ -5841,7 +5841,7 @@ function renderMacPushList() {
       `<button type="button" class="mac-list-panel mac-push-stat" aria-pressed="${macPushView.filter === key}" data-action="mac-push-filter" data-filter="${key}">
         ${summaryIcons[key]}<span class="mac-push-stat-label">${label}</span><strong>${totals[key]}</strong>
       </button>`).join("")}</div>
-    <div class="mac-queue-overview">${macPlanListSearch("push", "macPushSearch", macPushView.query)}${renderMacOwnerFilter("push", macPushView.plans)}${macDemoToggle("push")}</div>
+    <div class="mac-queue-overview">${macPlanListSearch("push", "macPushSearch", macPushView.query, macPushView.plans)}<div class="mac-mgmt-actions">${renderMacOwnerMine("push")}${macDemoToggle("push")}</div></div>
     <section class="mac-list-panel" aria-label="星策推送列表">
       <div class="mac-queue-table-controls">
         ${macPlanFilters(MAC_PUSH_FILTERS.map(([key,label]) => [key,label,matchingCounts[key]]), macPushView.filter, "mac-push-filter", "filter", "推送状态")}
@@ -5952,11 +5952,11 @@ function macProgressTrack(value, total, name, tone) {
   return `<div class="mac-progress-track" data-status-tone="${tone}" role="progressbar" aria-label="${name}" aria-valuenow="${percent}" aria-valuemin="0" aria-valuemax="100"><span style="width:${percent}%"></span></div>`;
 }
 
-function macPlanListSearch(section, id, query) {
+function macPlanListSearch(section, id, query, records) {
   return `<div class="mac-list-search-controls"><div class="mac-queue-search">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 4.5 4.5"/></svg>
         <input type="search" class="input" id="${id}" autocomplete="off" placeholder="搜索计划名称" aria-label="搜索计划名称" value="${escapeAttr(query)}">
-      </div>${macDateFilter(section)}</div>`;
+      </div>${renderMacOwnerFilter(section, records)}${macDateFilter(section)}</div>`;
 }
 
 function macPlanFilters(items, selected, action, attribute, label) {
@@ -6898,9 +6898,9 @@ async function renderMacQueue(background = false, useSnapshot = false) {
   const filtered = macQueueFilter === "all" ? tasks : tasks.filter(task => task.category === macQueueFilter);
   main(`<div class="mac-workspace mac-queue-screen">
     <div class="mac-queue-overview">
-      ${macPlanListSearch("queue", "macQueueSearch", macQueueQuery)}
-      ${renderMacOwnerFilter("queue", data.tasks.map(row => row.task))}
+      ${macPlanListSearch("queue", "macQueueSearch", macQueueQuery, data.tasks.map(row => row.task))}
       <div class="mac-mgmt-actions">
+        ${renderMacOwnerMine("queue")}
         ${macDemoToggle("queue")}
         <button class="button primary" id="macCreateTask" ${macDemoSessions.queue ? 'disabled title="模拟数据下可在计划详情体验继续生成。"' : ""}>＋ 新建任务</button>
       </div>

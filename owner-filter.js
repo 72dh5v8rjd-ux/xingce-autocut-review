@@ -21,19 +21,19 @@ function renderMacOwnerFilter(section, records) {
   }
   filter.options = [...options].sort((a, b) => a[1].localeCompare(b[1], "zh-CN"));
   const label = options.get(filter.value) || (filter.kind === "team" ? "选择团队" : "选择成员");
-  return `<div class="mac-owner-controls">
-    <div class="mac-owner-picker">
-      <select class="select" aria-label="筛选类型" data-mac-owner-kind="${section}">
-        ${Object.entries(macOwnerLabels).map(([kind, name]) => `<option value="${kind}" ${filter.kind === kind ? "selected" : ""}>${name}</option>`).join("")}
-      </select>
-      <button type="button" class="button ghost mac-owner-trigger" id="macOwnerTrigger-${section}"
-        data-mac-owner-trigger="${section}" aria-haspopup="dialog" aria-controls="macOwnerPopover"
-        aria-expanded="${macOwnerOpen === section}">${escapeHtml(label)}
-        <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
-      </button>
-    </div>
-    <label class="mac-owner-mine"><input type="checkbox" data-mac-owner-mine="${section}" ${filter.mine ? "checked" : ""}>仅看我的</label>
+  const chevron = '<svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>';
+  const trigger = (part, name, accessibleLabel) => `<button type="button" class="mac-owner-trigger"
+    id="macOwnerTrigger-${section}-${part}" data-mac-owner-trigger="${section}" data-owner-part="${part}"
+    aria-haspopup="dialog" aria-controls="macOwnerPopover" aria-expanded="${macOwnerOpen?.section === section && macOwnerOpen.part === part}"
+    aria-label="${escapeAttr(accessibleLabel)}"><span>${escapeHtml(name)}</span>${chevron}</button>`;
+  return `<div class="mac-owner-picker">
+    ${trigger("kind", macOwnerLabels[filter.kind], "筛选类型，" + macOwnerLabels[filter.kind])}
+    ${trigger("value", label, label)}
   </div>`;
+}
+
+function renderMacOwnerMine(section) {
+  return `<label class="mac-owner-mine"><input type="checkbox" data-mac-owner-mine="${section}" ${macOwnerFilters[section].mine ? "checked" : ""}>仅看我的</label>`;
 }
 
 function refreshMacOwnerFilter(section) {
@@ -50,7 +50,7 @@ document.body.append(macOwnerPopover);
 let macOwnerOpen = null;
 
 function renderMacOwnerOptions() {
-  const filter = macOwnerFilters[macOwnerOpen];
+  const filter = macOwnerFilters[macOwnerOpen.section];
   const query = macOwnerPopover.querySelector("input").value.trim().normalize("NFKC").toLowerCase();
   const matches = filter.options.filter(([, name]) => name.normalize("NFKC").toLowerCase().includes(query));
   const all = filter.kind === "team" ? "全部团队" : "全部成员";
@@ -65,9 +65,13 @@ function renderMacOwnerOptions() {
   }
 }
 
+function macOwnerAnchor() {
+  return document.getElementById(`macOwnerTrigger-${macOwnerOpen.section}-${macOwnerOpen.part}`);
+}
+
 function positionMacOwnerPopover() {
   if (!macOwnerOpen || !macOwnerPopover.matches(":popover-open")) return;
-  const trigger = document.getElementById("macOwnerTrigger-" + macOwnerOpen);
+  const trigger = macOwnerAnchor();
   if (!trigger) {
     macOwnerPopover.hidePopover();
     return;
@@ -80,33 +84,46 @@ function positionMacOwnerPopover() {
 document.addEventListener("click", event => {
   const trigger = event.target.closest("[data-mac-owner-trigger]");
   if (!trigger) return;
-  if (macOwnerOpen === trigger.dataset.macOwnerTrigger) {
+  const { macOwnerTrigger: section, ownerPart: part } = trigger.dataset;
+  if (macOwnerOpen?.section === section && macOwnerOpen.part === part) {
     macOwnerPopover.hidePopover();
     return;
   }
-  macOwnerOpen = trigger.dataset.macOwnerTrigger;
-  const label = macOwnerFilters[macOwnerOpen].kind === "team" ? "搜索团队" : "搜索成员";
-  macOwnerPopover.innerHTML = `<input type="search" class="input" aria-label="${label}" placeholder="${label}" autocomplete="off">
-    <div class="mac-owner-options"></div>`;
-  renderMacOwnerOptions();
+  if (macOwnerPopover.matches(":popover-open")) macOwnerPopover.hidePopover();
+  macOwnerOpen = { section, part };
+  const filter = macOwnerFilters[section];
+  const label = filter.kind === "team" ? "搜索团队" : "搜索成员";
+  macOwnerPopover.dataset.part = part;
+  macOwnerPopover.setAttribute("aria-label", part === "kind" ? "筛选类型" : "搜索筛选选项");
+  if (part === "kind") {
+    macOwnerPopover.innerHTML = Object.entries(macOwnerLabels).map(([kind, text]) =>
+      `<button type="button" class="solo-catalog-option" data-mac-owner-choice="${kind}"
+        aria-pressed="${filter.kind === kind}">${text}</button>`).join("");
+  } else {
+    macOwnerPopover.innerHTML = `<div class="mac-owner-search">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 4 4"/></svg>
+      <input type="search" class="input" aria-label="${label}" placeholder="${label}" autocomplete="off">
+      </div><div class="mac-owner-options"></div>`;
+    renderMacOwnerOptions();
+  }
   macOwnerPopover.showPopover({ source: trigger });
   trigger.setAttribute("aria-expanded", "true");
   positionMacOwnerPopover();
-  macOwnerPopover.querySelector("input").focus({ preventScroll: true });
+  macOwnerPopover.querySelector(part === "kind" ? 'button[aria-pressed="true"]' : "input")?.focus({ preventScroll: true });
 });
 
 macOwnerPopover.addEventListener("beforetoggle", event => {
   if (event.newState !== "closed" || !macOwnerOpen) return;
-  document.getElementById("macOwnerTrigger-" + macOwnerOpen)?.setAttribute("aria-expanded", "false");
+  macOwnerAnchor()?.setAttribute("aria-expanded", "false");
   macOwnerOpen = null;
 });
 
 macOwnerPopover.addEventListener("keydown", event => {
   if (event.key !== "Escape" || !macOwnerOpen) return;
   event.preventDefault();
-  const section = macOwnerOpen;
+  const anchor = macOwnerAnchor();
   macOwnerPopover.hidePopover();
-  document.getElementById("macOwnerTrigger-" + section)?.focus({ preventScroll: true });
+  anchor?.focus({ preventScroll: true });
 });
 
 macOwnerPopover.addEventListener("input", () => {
@@ -115,29 +132,28 @@ macOwnerPopover.addEventListener("input", () => {
 });
 
 macOwnerPopover.addEventListener("click", event => {
-  const option = event.target.closest("[data-mac-owner-value]");
+  const option = event.target.closest("[data-mac-owner-value], [data-mac-owner-choice]");
   if (!option || !macOwnerOpen) return;
-  const section = macOwnerOpen;
+  const { section, part } = macOwnerOpen;
   const filter = macOwnerFilters[section];
-  filter.value = option.dataset.macOwnerValue;
-  if (filter.value) filter.mine = false;
+  if (part === "kind") {
+    if (filter.kind !== option.dataset.macOwnerChoice) filter.value = "";
+    filter.kind = option.dataset.macOwnerChoice;
+  } else {
+    filter.value = option.dataset.macOwnerValue;
+    if (filter.value) filter.mine = false;
+  }
   macOwnerPopover.hidePopover();
   refreshMacOwnerFilter(section);
-  document.getElementById("macOwnerTrigger-" + section)?.focus({ preventScroll: true });
+  document.getElementById(`macOwnerTrigger-${section}-${part}`)?.focus({ preventScroll: true });
 });
 
 document.addEventListener("change", event => {
-  const { macOwnerMine, macOwnerKind } = event.target.dataset;
-  const section = macOwnerMine || macOwnerKind;
+  const section = event.target.dataset.macOwnerMine;
   if (!section) return;
   const filter = macOwnerFilters[section];
-  if (macOwnerKind) {
-    filter.kind = event.target.value;
-    filter.value = "";
-  } else {
-    filter.mine = event.target.checked;
-    if (filter.mine) filter.value = "";
-  }
+  filter.mine = event.target.checked;
+  if (filter.mine) filter.value = "";
   refreshMacOwnerFilter(section);
 });
 
