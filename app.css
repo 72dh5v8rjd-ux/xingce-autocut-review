@@ -3366,3 +3366,123 @@ html:has(#overlengthPickerModal) .toast-stack:not(:has(.toast.error)) { z-index:
 .browser-clip-dialog { width: min(660px, calc(100vw - 32px)); }
 .browser-clip-dialog .modal-header h2 { min-width: 0; overflow-wrap: anywhere; }
 .browser-clip-dialog video { display: block; width: 100%; max-height: 72dvh; background: #101217; }
+
+.mac-date-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-md);
+  min-height: var(--h-md);
+  padding-inline: var(--sp-lg);
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.mac-date-trigger svg { flex: none; order: 1; }
+.mac-date-trigger:is(.is-filtered, [aria-expanded="true"]) {
+  border-color: var(--line-blue);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+#macDatePopover {
+  position: fixed;
+  inset: auto;
+  z-index: 15;
+  box-sizing: border-box;
+  width: min(676px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-xl);
+  background: var(--surface-1);
+  color: var(--ink);
+  box-shadow: var(--shadow-pop);
+}
+.mac-date-popover-body { display: grid; grid-template-columns: 90px minmax(0, 1fr); }
+.mac-date-presets {
+  display: grid;
+  align-content: start;
+  gap: var(--sp-xs);
+  padding: var(--sp-md);
+  border-inline-end: 1px solid var(--line);
+}
+.mac-date-presets .button {
+  justify-content: start;
+  white-space: nowrap;
+  padding-inline: var(--sp-md);
+  border-color: transparent;
+}
+.mac-date-presets [aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
+.mac-date-months {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-xl);
+  padding: var(--sp-md) var(--sp-lg) var(--sp-lg);
+}
+.mac-date-navigation {
+  display: flex;
+  justify-content: space-between;
+  position: absolute;
+  inset: var(--sp-md) var(--sp-lg) auto;
+  pointer-events: none;
+}
+.mac-date-navigation > div { display: flex; gap: var(--sp-xs); }
+.mac-date-navigation button { pointer-events: auto; }
+.mac-date-month h3 {
+  display: grid;
+  place-items: center;
+  min-height: var(--h-sm);
+  margin: 0 0 var(--sp-md);
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+}
+.mac-date-calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.mac-date-calendar > * {
+  min-height: 32px;
+  display: grid;
+  place-items: center;
+  font-size: var(--fs-sm);
+}
+.mac-date-calendar button {
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  padding: 0;
+  background: transparent;
+  color: var(--ink);
+}
+.mac-date-calendar button:not(:disabled):not([aria-pressed="true"]):hover,
+.mac-date-calendar button.in-range { background: var(--accent-soft); color: var(--accent); }
+.mac-date-calendar button[aria-current="date"] { border-color: var(--line-blue); }
+.mac-date-calendar button[aria-pressed="true"] { background: var(--accent-solid); color: white; }
+.mac-date-calendar button:disabled { background: var(--surface-2); color: var(--ink-3); cursor: default; }
+.mac-date-overflow { color: var(--ink-3); }
+.mac-date-weekday { font-weight: var(--fw-semibold); color: var(--ink-2); }
+.mac-date-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-sm);
+  padding: var(--sp-sm) var(--sp-lg);
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+@media (max-width: 650px) {
+  #macDatePopover { width: min(390px, calc(100vw - 24px)); }
+  .mac-date-popover-body, .mac-date-months { grid-template-columns: minmax(0, 1fr); }
+  .mac-date-presets {
+    display: flex;
+    flex-wrap: wrap;
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .mac-date-month.is-secondary { display: none; }
+}

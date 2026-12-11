@@ -5819,7 +5819,8 @@ function renderMacPushRow(plan) {
 }
 
 function renderMacPushList() {
-  const plans = macPushView.plans.map(plan => ({ plan, status: macPushStatus(plan) }));
+  const plans = macPushView.plans.filter(plan => macMatchesDateRange("push", plan.created_at ?? plan.createdAt))
+    .map(plan => ({ plan, status: macPushStatus(plan) }));
   const query = macPushView.query.normalize("NFKC").trim().toLowerCase();
   const matches = plans.filter(({ plan }) => !query || plan.name.normalize("NFKC").toLowerCase().includes(query));
   const visible = matches.filter(({ status }) => macPushView.filter === "all" || status === macPushView.filter);
@@ -5840,7 +5841,7 @@ function renderMacPushList() {
       `<button type="button" class="mac-list-panel mac-push-stat" aria-pressed="${macPushView.filter === key}" data-action="mac-push-filter" data-filter="${key}">
         ${summaryIcons[key]}<span class="mac-push-stat-label">${label}</span><strong>${totals[key]}</strong>
       </button>`).join("")}</div>
-    <div class="mac-queue-overview">${macPlanSearch("macPushSearch", macPushView.query)}${macDemoToggle("push")}</div>
+    <div class="mac-queue-overview">${macPlanSearch("macPushSearch", macPushView.query)}${macDateFilter("push")}${macDemoToggle("push")}</div>
     <section class="mac-list-panel" aria-label="星策推送列表">
       <div class="mac-queue-table-controls">
         ${macPlanFilters(MAC_PUSH_FILTERS.map(([key,label]) => [key,label,matchingCounts[key]]), macPushView.filter, "mac-push-filter", "filter", "推送状态")}
@@ -6885,7 +6886,8 @@ async function renderMacQueue(background = false, useSnapshot = false) {
   const { data, directStatus } = macQueueSnapshot;
   const paused = Boolean(directStatus?.paused);
   const query = macQueueQuery.normalize("NFKC").trim().toLowerCase();
-  const tasks = data.tasks.filter(row => row.name.normalize("NFKC").toLowerCase().includes(query)).map(row => {
+  const tasks = data.tasks.filter(row => macMatchesDateRange("queue", row.task.created_at ?? row.task.createdAt) &&
+    row.name.normalize("NFKC").toLowerCase().includes(query)).map(row => {
     if (row.kind === "batch") return { ...row, ...macBatchStatus(row.task, paused) };
     const category = row.task.downloadStatus === "failed" || ["render_failed", "render_interrupted"].includes(row.task.status) ? "failed" : row.category;
     return { ...row, category, label: MAC_BATCH_STATUS_LABELS[category] };
@@ -6896,6 +6898,7 @@ async function renderMacQueue(background = false, useSnapshot = false) {
   main(`<div class="mac-workspace mac-queue-screen">
     <div class="mac-queue-overview">
       ${macPlanSearch("macQueueSearch", macQueueQuery)}
+      ${macDateFilter("queue")}
       <div class="mac-mgmt-actions">
         ${macDemoToggle("queue")}
         <button class="button primary" id="macCreateTask" ${macDemoSessions.queue ? 'disabled title="模拟数据下可在计划详情体验继续生成。"' : ""}>＋ 新建任务</button>
